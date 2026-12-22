@@ -1,0 +1,16 @@
+{{- /* Links to menus on the menu page. With "show", the label is printed above them.
+Otherwise only screen readers get it.
+
+  partial "jump.html" (dict "menus" $menus "label" "More menus" "show" true) */ -}}
+{{- $base := "" }}{{ if .show }}{{ $base = partial "menu-url.html" . }}{{ end -}}
+<nav class="jump" aria-label="{{ .label }}">
+  {{- if .show }}
+  <h3>{{ .label }}</h3>
+  {{- end }}
+  <ul>
+    {{- range .menus }}
+    <li><a class="btn btn--line" href="{{ $base }}#{{ .id }}">{{ .name }}</a></li>
+    {{- end }}
+  </ul>
+</nav>
+{{- /**/ -}}

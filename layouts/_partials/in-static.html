@@ -1,0 +1,15 @@
+{{- /* Whether a file at this address on the site comes from a folder Hugo publishes as
+it is: the site's, or a theme's or module's. Each is looked up in the site's own folder.
+For a theme or module outside it, which the theme can't read, fileExists finds a file in
+its static/ folder, since Hugo lays the folder of each theme and module over the site's.
+
+  partial "in-static.html" "party/room.jpg" */ -}}
+{{- $at := . -}}
+{{- $out := false -}}
+{{- range (partialCached "site-folders.html" "site").static -}}
+  {{- if and (not $out) (or (not .at) (eq $at .at) (hasPrefix $at (printf "%s/" .at))) -}}
+    {{- if partial "own-file.html" (path.Join .folder (strings.TrimPrefix .at $at)) }}{{ $out = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $out) (partialCached "modules.html" "site").far (fileExists (path.Join "static" $at)) }}{{ $out = true }}{{ end -}}
+{{- return $out -}}

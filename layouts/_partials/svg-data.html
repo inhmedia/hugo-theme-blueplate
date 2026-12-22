@@ -1,0 +1,47 @@
+{{- /* What a drawing (SVG) says about where a photo was taken and with what. Returns
+"camera" for the camera's make, model or serial number, or the place, in its text,
+such as XMP in its metadata; "inside" for a picture kept inside it, written into the
+file as a data: address, that has them; "packed" for a picture inside it that the
+theme can't read, or a compressed drawing (.svgz); and "" for none of these. A drawing
+made over a phone photo can keep the whole photo in it. A drawing inside a drawing is
+read the same way, two deep.
+
+  partial "svg-data.html" (dict "text" (os.ReadFile "static/art.svg")) */ -}}
+{{- $text := .text }}{{ $depth := .depth | default 0 -}}
+{{- $out := "" -}}
+{{- if hasPrefix $text "\x1f\x8b" -}}
+  {{- $out = "packed" -}}
+{{- else if or (partial "xmp-camera.html" $text) (strings.Contains $text "GPSLatitude") (strings.Contains $text "GPSLongitude") -}}
+  {{- $out = "camera" -}}
+{{- else -}}
+  {{- /* data:image/jpeg;base64,… in an href, a src or a style. Its data ends at a quote,
+  a bracket or a tag. Line ends and spaces in base64 don't count. */ -}}
+  {{- range first 50 (findRESubmatch `(?i)data:image/([a-z0-9.+-]+)((?:;[a-z0-9=._+-]*)*),([^"')<>]*)` $text) -}}
+    {{- if $out }}{{ break }}{{ end -}}
+    {{- $kind := lower (index . 1) }}{{ $base64 := strings.Contains (lower (index . 2)) ";base64" }}{{ $data := index . 3 -}}
+    {{- $inside := "" }}{{ $read := false -}}
+    {{- if $base64 -}}
+      {{- $clean := replaceRE `\s|&#x?[0-9a-fA-F]+;|%0[aAdD]|%20` "" $data -}}
+      {{- $clean = printf "%s%s" $clean (strings.Repeat (mod (sub 4 (mod (len $clean) 4)) 4) "=") -}}
+      {{- with try (base64Decode $clean) }}{{ if not .Err }}{{ $inside = .Value }}{{ $read = true }}{{ end }}{{ end -}}
+    {{- else if hasPrefix $kind "svg" -}}
+      {{- $inside = $data -}}
+      {{- range slice (slice "3a" ":") (slice "3b" ";") (slice "2c" ",") (slice "2f" "/") (slice "22" `"`) (slice "27" "'") (slice "3c" "<") (slice "3e" ">") (slice "3d" "=") (slice "20" " ") (slice "23" "#") (slice "2b" "+") (slice "25" "%") -}}
+        {{- $inside = replaceRE (printf "(?i)%%%s" (index . 0)) (index . 1) $inside -}}
+      {{- end -}}
+      {{- $read = true -}}
+    {{- end -}}
+    {{- if not $read -}}
+      {{- $out = "packed" -}}
+    {{- else if hasPrefix $kind "svg" -}}
+      {{- if lt $depth 2 -}}
+        {{- with partial "svg-data.html" (dict "text" $inside "depth" (add $depth 1)) }}{{ $out = cond (eq . "packed") "packed" "inside" }}{{ end -}}
+      {{- else -}}
+        {{- $out = "packed" -}}
+      {{- end -}}
+    {{- else -}}
+      {{- with partial "camera-data.html" $inside }}{{ $out = cond (eq . "packed") "packed" "inside" }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,25 @@
+{{- /* Markdown as plain paragraphs. Headings, quotes, tables, lists, pictures,
+HTML and blocks that start with a shortcode are passed over. Links keep their
+text. The same rules as paragraphs() in the Astro version's text.ts.
+
+  partial "paragraphs.html" .RawContent */ -}}
+{{- $out := slice -}}
+{{- $skip := `^([<#>|-]|\*\s|\d+\.\s|!\[|\[[^\]]+\]:|\{\{|(import|export)\s)` -}}
+{{- $body := replaceRE "(?ms)^(```|~~~).*?^(```|~~~)[^\\n]*$" "" . -}}
+{{- range split (replaceRE `\r?\n\s*\n` "\x1e" $body) "\x1e" -}}
+  {{- $block := strings.TrimSpace . -}}
+  {{- if and $block (not (findRE $skip $block 1)) -}}
+    {{- $plain := $block
+      | replaceRE `!\[[^\]]*\]\([^)]*\)` ""
+      | replaceRE `\{\{[<%].*?[%>]\}\}` ""
+      | replaceRE `\[\^[^\]]+\]` ""
+      | replaceRE `\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])` "$1"
+      | replaceRE "[*_`]|<[^>]+>" ""
+      | replaceRE `\s+` " "
+      | htmlUnescape
+      | strings.TrimSpace
+    -}}
+    {{- with $plain }}{{ $out = $out | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

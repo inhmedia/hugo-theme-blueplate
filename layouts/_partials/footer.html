@@ -1,0 +1,28 @@
+{{- /* The footer: the first words, the links and the theme credit. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $links := slice -}}
+{{- with $settings.giftCards }}{{ $links = $links | append (dict "label" "Gift cards" "href" .) }}{{ end -}}
+{{- range $settings.footer }}{{ $links = $links | append . }}{{ end -}}
+<footer class="foot">
+  <div class="wrap">
+    {{- with $settings.copyright }}
+    <span>{{ . }}</span>
+    {{- end }}
+    {{- /* The header hides its links on phones, so the extra ones are here too. */ -}}
+    {{- range $link := $settings.nav }}
+    {{- if not (where (where $links "label" $link.label) "href" $link.href) }}
+    <a class="foot__nav" href="{{ .href }}">{{ .label }}</a>
+    {{- end }}
+    {{- end }}
+    {{- range $links }}
+    <a href="{{ .href }}">{{ .label }}</a>
+    {{- end }}
+    {{- range $settings.social }}
+    <a href="{{ .href }}" rel="me">{{ .label }}</a>
+    {{- end }}
+    {{- if $settings.credit }}
+    <a class="foot__credit" href="https://pixelraider.com/themes/blueplate/" rel="nofollow">Theme: Blueplate by PixelRaider</a>
+    {{- end }}
+  </div>
+</footer>
+{{- /**/ -}}

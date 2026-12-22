@@ -1,0 +1,26 @@
+{{- /* A page's own picture for shared links. Returns `url`, `width` and `height`, or
+false, with a warning, when there's none to use.
+
+  partial "share-picture.html" (dict "page" . "src" "kitchen.jpg") */ -}}
+{{- $out := false -}}
+{{- $src := .src -}}
+{{- $page := .page -}}
+{{- $where := partial "file-name.html" $page -}}
+{{- with partial "file.html" (dict "page" $page "address" $src) -}}
+  {{- $file := . -}}
+  {{- if eq (partial "file-kind.html" .) "photo" -}}
+    {{- with try (partial "crop.html" .) -}}
+      {{- if .Err }}{{ partial "left-out.html" (dict "page" $page "file" $file "setting" "image" "so" "the site's picture is used") }}{{ else }}{{ $out = .Value }}{{ end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- partial "left-out.html" (dict "page" $page "file" $file "setting" "image" "so" "the site's picture is used") -}}
+  {{- end -}}
+{{- else -}}
+  {{- if findRE `(?i)^(https?:)?//` $src 1 -}}
+    {{- $out = dict "url" $src "width" "" "height" "" -}}
+  {{- else -}}
+    {{- with and (hasPrefix $src "/") (partial "as-is.html" $src) }}{{ $out = . }}{{ end -}}
+    {{- if not $out }}{{ warnf "Blueplate: %s: image: there's no %q beside the page or in assets/, so the site's picture is used." $where $src }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

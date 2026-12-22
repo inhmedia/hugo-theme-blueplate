@@ -1,0 +1,10 @@
+{{- /* The build settings a cascade gives the pages under it. A cascade is one map or a
+list of them, each maybe for some pages only: all of them count here.
+
+  partial "cascade-builds.html" $front */ -}}
+{{- $out := slice -}}
+{{- range partial "pick.html" (dict "map" . "key" "cascade") -}}
+  {{- $parts := . }}{{ if reflect.IsMap . }}{{ $parts = slice . }}{{ end -}}
+  {{- if reflect.IsSlice $parts }}{{ range $parts }}{{ range partial "builds-in.html" . }}{{ $out = $out | append .value }}{{ end }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

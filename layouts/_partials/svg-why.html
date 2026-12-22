@@ -1,0 +1,13 @@
+{{- /* What a stop for a drawing says: `why`, after its name, and `advice`, for what
+svg-data.html found.
+
+  partial "svg-why.html" "inside" */ -}}
+{{- $why := "has camera or location data in it" }}{{ $advice := "Save it again without that data." -}}
+{{- if eq . "inside" -}}
+  {{- $why = "has a picture inside it with camera or location data in it" -}}
+  {{- $advice = "Save that picture again without that data, then save the drawing again with the new copy." -}}
+{{- else if eq . "packed" -}}
+  {{- $why = "has a picture inside it that the theme can't read, or is compressed, so the theme can't see whether it has camera or location data" -}}
+  {{- $advice = "Save it again as an .svg, with any picture inside it saved again as a JPEG or PNG without that data." -}}
+{{- end -}}
+{{- return dict "why" $why "advice" $advice -}}

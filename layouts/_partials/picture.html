@@ -1,0 +1,25 @@
+{{- /* An <img> with resized WebP copies, the right way up and never larger than the
+original. Only the copies go on the site. An SVG is served as it is. Fails at a photo
+Hugo can't read, so call it with "try".
+
+  partial "picture.html" (dict "image" $file "alt" "…" "title" "") */ -}}
+{{- $img := .image -}}
+{{- $src := "" }}{{ $set := slice -}}
+{{- $width := 0 }}{{ $height := 0 -}}
+{{- if eq (partial "file-kind.html" $img) "photo" -}}
+  {{- $img = partial "compat/upright.html" $img -}}
+  {{- /* A moving GIF stops moving as WebP. */ -}}
+  {{- $format := cond (eq $img.MediaType.SubType "gif") "gif" "webp" -}}
+  {{- $width = int (math.Min $img.Width 1600) -}}
+  {{- $full := $img.Resize (printf "%dx %s" $width $format) -}}
+  {{- $src = $full.RelPermalink -}}
+  {{- $height = $full.Height -}}
+  {{- range slice 480 720 960 1344 -}}
+    {{- if lt . $width }}{{ $set = $set | append (printf "%s %dw" ($img.Resize (printf "%dx %s" . $format)).RelPermalink .) }}{{ end -}}
+  {{- end -}}
+  {{- with $set }}{{ $set = . | append (printf "%s %dw" $src $width) }}{{ end -}}
+{{- else -}}
+  {{- $src = $img.RelPermalink -}}
+{{- end -}}
+<img src="{{ $src }}"{{ with $set }} srcset="{{ delimit . ", " }}" sizes="(min-width: 45rem) 42rem, calc(100vw - 2.5rem)"{{ end }} alt="{{ .alt }}"{{ with .title }} title="{{ . }}"{{ end }}{{ if $width }} width="{{ $width }}" height="{{ $height }}"{{ end }} loading="lazy" decoding="async">
+{{- /**/ -}}

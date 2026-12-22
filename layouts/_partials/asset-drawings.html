@@ -1,0 +1,16 @@
+{{- /* Stops the build for a drawing in assets/ with camera or location data in it or in
+a picture inside it, used or not: the theme publishes a drawing as it is. Hugo is asked
+for them, so the folders mounted into assets/ are read too, from outside the site's
+folder as well. The message names the file in the folder it comes from.
+
+  partial "asset-drawings.html" (partialCached "site-folders.html" "site") */ -}}
+{{- $folders := . -}}
+{{- range slice "**.svg" "**.svgz" -}}
+  {{- range $file := resources.Match . -}}
+    {{- $text := "" }}{{ with try .Content }}{{ if not .Err }}{{ $text = .Value }}{{ end }}{{ end -}}
+    {{- with and $text (partial "svg-data.html" (dict "text" $text)) -}}
+      {{- $say := partial "svg-why.html" . -}}
+      {{- errorf "Blueplate: %s %s, and a drawing is published as it is. %s Then delete %s before you build again." (partial "asset-file.html" (dict "name" $file.Name "folders" $folders.assetFolders)) $say.why $say.advice $folders.into -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

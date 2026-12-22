@@ -1,0 +1,8 @@
+{{- /* A setting from a map whatever the case of its name, as Hugo reads them: "Build" is
+"build". Returns a list with its value, or an empty list when it isn't there.
+
+  partial "pick.html" (dict "map" $front "key" "build") */ -}}
+{{- $out := slice -}}
+{{- $key := .key -}}
+{{- if reflect.IsMap .map }}{{ range $name, $value := .map }}{{ if eq (lower $name) $key }}{{ $out = slice $value }}{{ end }}{{ end }}{{ end -}}
+{{- return $out -}}

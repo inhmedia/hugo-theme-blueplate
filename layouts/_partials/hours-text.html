@@ -1,0 +1,13 @@
+{{- /* One day's openings, a text for each: "6:30 am to 3 pm".
+
+  partial "hours-text.html" (dict "ranges" (index $settings.week 0) "clock" 12) */ -}}
+{{- $clock := .clock -}}
+{{- $out := slice -}}
+{{- range .ranges -}}
+  {{- if and (eq .open 0) (eq .close 1440) -}}
+    {{- $out = $out | append "All day" -}}
+  {{- else -}}
+    {{- $out = $out | append (printf "%s to %s" (partial "hours/time.html" (dict "minutes" .open "clock" $clock)) (partial "hours/time.html" (dict "minutes" .close "clock" $clock))) -}}
+  {{- end -}}
+{{- end -}}
+{{- return ($out | default (slice "Closed")) -}}

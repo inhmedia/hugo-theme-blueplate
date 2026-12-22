@@ -1,0 +1,15 @@
+{{- /* Whether IPTC fields from `at` to `end` say where a photo was taken. Each field is
+0x1C, its record, its number and its length in 2 bytes: city (90), sublocation (92),
+state (95) and country (100, 101) of record 2.
+
+  partial "iptc-place.html" (dict "bytes" $bytes "at" 26 "end" 90) */ -}}
+{{- $bytes := .bytes }}{{ $at := int .at }}{{ $end := int .end -}}
+{{- $out := false -}}
+{{- if ge $at 0 -}}
+  {{- range seq 1000 -}}
+    {{- if or (gt (add $at 5) $end) (ne (int (index $bytes $at)) 28) }}{{ break }}{{ end -}}
+    {{- if and (eq (int (index $bytes (add $at 1))) 2) (in (slice 90 92 95 100 101) (int (index $bytes (add $at 2)))) }}{{ $out = true }}{{ break }}{{ end -}}
+    {{- $at = add $at 5 (mul (int (index $bytes (add $at 3))) 256) (int (index $bytes (add $at 4))) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,9 @@
+{{- /* Whether a file starts the way a picture does: JPEG, PNG, GIF, WebP, TIFF, an icon,
+JPEG XL, or HEIC and AVIF, which say "ftyp" near the start.
+
+  partial "picture-start.html" $bytes */ -}}
+{{- $head := printf "%.16s" . -}}
+{{- $out := false -}}
+{{- range slice "\xff\xd8\xff" "\x89PNG" "GIF8" "II*\x00" "MM\x00*" "\x00\x00\x01\x00" "\xff\x0a" }}{{ if hasPrefix $head . }}{{ $out = true }}{{ end }}{{ end -}}
+{{- if or (and (hasPrefix $head "RIFF") (strings.Contains $head "WEBP")) (strings.Contains $head "ftyp") (strings.Contains $head "JXL ") }}{{ $out = true }}{{ end -}}
+{{- return $out -}}

@@ -1,0 +1,16 @@
+{{- /* Notes on the page that the theme printed an address as it is, as it does when it
+finds no file for it beside the page or in assets/. When that's the address of a photo
+beside another page, or on another site with the same path, it's a picture or link that
+doesn't load, not a published photo, so printed-photos.html leaves it.
+
+  partial "printed-as-is.html" (dict "page" $page "address" "/party/room.jpg") */ -}}
+{{- $path := index (split (index (split .address "#") 0) "?") 0 -}}
+{{- $path = replaceRE `^(?i)(?:[a-z][a-z0-9+.-]*:)?//[^/]*` "" $path -}}
+{{- if hasPrefix $path "/" -}}
+  {{- $paths := partialCached "photo-paths.html" "site" site.Language.Lang -}}
+  {{- $base := strings.TrimSuffix "/" (relURL "") -}}
+  {{- $tries := slice $path }}{{ if and $base (hasPrefix $path (printf "%s/" $base)) }}{{ $tries = $tries | append (strings.TrimPrefix $base $path) }}{{ end -}}
+  {{- range $tries -}}
+    {{- with index $paths (lower (partial "unescape.html" .)) }}{{ $.page.Store.Set (printf "blueplate printed %s" .) true }}{{ end -}}
+  {{- end -}}
+{{- end -}}

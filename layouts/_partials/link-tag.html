@@ -1,0 +1,6 @@
+{{- /* A link in Markdown as the theme's render hook prints it: the words, in an <a>
+when there's an address. checks.html prints one too, to tell the theme's hook from
+another.
+
+  partial "link-tag.html" (dict "url" "/jobs/" "title" "" "text" "Jobs") */ -}}
+{{- if .url }}<a href="{{ .url }}"{{ with .title }} title="{{ . }}"{{ end }}>{{ .text }}</a>{{ else }}{{ .text }}{{ end -}}

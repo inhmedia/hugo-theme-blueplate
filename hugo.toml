@@ -1,0 +1,18 @@
+# Defaults for every site that uses the theme. Hugo takes [params] and
+# [outputFormats] from here. The rest has to be in the site's own config:
+# see exampleSite/hugo.toml.
+
+[module.hugoVersion]
+  # WebP pictures need the extended edition before Hugo 0.153.
+  extended = true
+  min = "0.147.6"
+
+[outputFormats.llms]
+  mediaType = "text/plain"
+  baseName = "llms"
+  isPlainText = true
+  notAlternative = true
+  permalinkable = false
+
+[params]
+  credit = true

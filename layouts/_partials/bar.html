@@ -1,0 +1,15 @@
+{{- /* Links to call, see the menu and get directions, at the bottom of the screen on phones. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $home := relURL "" -}}
+<nav class="bar" aria-label="Quick links">
+  {{- with $settings.tel }}
+  <a href="{{ . }}">Call</a>
+  {{- end }}
+  <a href="{{ if and .IsHome (partialCached "menus.html" .) }}#menu{{ else }}{{ partial "menu-url.html" . }}{{ end }}">Menu</a>
+  {{- if $settings.mapUrl }}
+  <a href="{{ $settings.mapUrl }}">Directions</a>
+  {{- else if or $settings.addressLine $settings.directions }}
+  <a href="{{ if not .IsHome }}{{ $home }}{{ end }}#find">Directions</a>
+  {{- end }}
+</nav>
+{{- /**/ -}}

@@ -1,0 +1,14 @@
+{{- /* A clock time from `minutes`: "5:30 pm" on a 12-hour `clock`, "17:30" on a 24-hour one. Same as time() in hours.ts. */ -}}
+{{- $minutes := int .minutes -}}
+{{- $inDay := mod $minutes 1440 -}}
+{{- $hour := div $inDay 60 -}}
+{{- $past := printf "%02d" (mod $minutes 60) -}}
+{{- $out := "" -}}
+{{- if eq (int .clock) 24 -}}
+	{{- $out = cond (eq $minutes 1440) "24:00" (printf "%d:%s" $hour $past) -}}
+{{- else if eq $inDay 0 -}}{{- $out = "midnight" -}}
+{{- else if eq $inDay 720 -}}{{- $out = "noon" -}}
+{{- else -}}
+	{{- $out = printf "%d%s %s" (mod $hour 12 | default 12) (cond (eq $past "00") "" (printf ":%s" $past)) (cond (lt $hour 12) "am" "pm") -}}
+{{- end -}}
+{{- return $out -}}

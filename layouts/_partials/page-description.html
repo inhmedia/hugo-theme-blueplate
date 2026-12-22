@@ -1,0 +1,2 @@
+{{- /* What a page says about itself: its description, or its first paragraph. */ -}}
+{{- return (partial "text.html" .Description | default (partial "excerpt.html" .)) -}}

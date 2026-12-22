@@ -1,0 +1,6 @@
+{{- /* The meta description of /menu/: the name of every menu, if they fit. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $names := slice }}{{ range partialCached "menus.html" . }}{{ $names = $names | append .name }}{{ end -}}
+{{- $out := printf "%s menu with prices: %s." $settings.title (partial "list.html" $names) -}}
+{{- if or (not $names) (gt (strings.RuneCount $out) 160) }}{{ $out = printf "The menu at %s." $settings.title }}{{ end -}}
+{{- return $out -}}

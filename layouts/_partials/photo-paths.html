@@ -1,0 +1,11 @@
+{{- /* The photos of site-photos.html by their addresses, for looking one up: each way
+of writing an address, in small letters and with %20 and the like as the letters they
+stand for, gives the first of its forms.
+
+  partialCached "photo-paths.html" "site" site.Language.Lang */ -}}
+{{- $paths := newScratch -}}
+{{- range partialCached "site-photos.html" "site" site.Language.Lang -}}
+  {{- $first := index .forms 0 -}}
+  {{- range .forms }}{{ $paths.SetInMap "paths" (lower (partial "unescape.html" .)) $first }}{{ end -}}
+{{- end -}}
+{{- return ($paths.Get "paths" | default dict) -}}

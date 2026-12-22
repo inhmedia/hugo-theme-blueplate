@@ -1,0 +1,12 @@
+{{- /* Stops the build at a word in a YAML file that means nothing to the theme. It's
+usually a typo, and what comes after it wouldn't be on the site: soldout: true
+would leave a dish for sale.
+
+  partial "keys.html" (dict "of" $dish "allowed" (slice "name" "price") "where" "assets/menus/lunch.yaml, Soup") */ -}}
+{{- $allowed := .allowed -}}
+{{- $where := .where -}}
+{{- range $key, $_ := .of -}}
+  {{- if not (in $allowed (string $key)) -}}
+    {{- errorf "Blueplate: %s: %q isn't something it can have. Use %s." $where $key (delimit $allowed ", " " or ") -}}
+  {{- end -}}
+{{- end -}}

@@ -1,0 +1,85 @@
+{{- /* The parts of a picture's file that can hold its metadata, so that a large photo
+isn't read through. Returns `bytes`, those parts, and `packed`, whether a PNG has text
+that this can't read.
+
+In a JPEG, what comes before the picture itself, which starts at the first FF DA, for
+every JPEG in the file: a phone can keep a second picture after the first. Each JPEG
+starts FF D8 FF, which can't be in a JPEG's picture data. Its parts are FF, a kind and
+a length in 2 bytes.
+
+In a PNG, the parts before the picture data (IDAT). It's read whole when text or EXIF
+comes after the picture data, or when its parts don't lead to its end (IEND). Its
+parts are a length in 4 bytes, a kind in 4 letters, the data and a 4-byte check, and
+are read once, going at once to the last part of the picture data when the ones
+before it are all alike (png-run.html). Text is in tEXt, zTXt (always compressed) and
+iTXt parts, each with a name first, and the byte after the name in iTXt says whether
+it's compressed. A "raw profile" is EXIF, XMP or IPTC written out as hex, as
+ImageMagick, exiv2 and GIMP save them. Either is "packed".
+
+Other files are read whole.
+
+  partial "metadata-part.html" $bytes */ -}}
+{{- $bytes := . -}}
+{{- $size := len $bytes -}}
+{{- $out := $bytes }}{{ $packed := false -}}
+{{- if hasPrefix $bytes "\xff\xd8" -}}
+  {{- $mark := "\xff\xd8\xff" -}}
+  {{- $pieces := split $bytes $mark -}}
+  {{- $rest := after 1 $pieces -}}
+  {{- $at := len (index $pieces 0) }}{{ $parts := "" }}{{ $whole := false -}}
+  {{- range $k, $piece := first 20 $rest -}}
+    {{- /* The parts of this JPEG, from its FF D8, to the first FF DA. */ -}}
+    {{- $walk := add $at 2 }}{{ $end := -1 }}{{ $done := false -}}
+    {{- range seq 20 }}{{ if $done }}{{ break }}{{ end }}{{ range seq 100 -}}
+      {{- if or (gt (add $walk 4) $size) (ne (int (index $bytes $walk)) 255) }}{{ $done = true }}{{ break }}{{ end -}}
+      {{- $kind := int (index $bytes (add $walk 1)) -}}
+      {{- if eq $kind 218 }}{{ $end = $walk }}{{ $done = true }}{{ break }}{{ end -}}
+      {{- if eq $kind 255 }}{{ $walk = add $walk 1 }}{{ continue }}{{ end -}}
+      {{- if or (and (ge $kind 208) (le $kind 216)) (eq $kind 1) }}{{ $walk = add $walk 2 }}{{ continue }}{{ end -}}
+      {{- $walk = add $walk 2 (mul (int (index $bytes (add $walk 2))) 256) (int (index $bytes (add $walk 3))) -}}
+    {{- end }}{{ end -}}
+    {{- /* Without its FF DA, the first JPEG is read whole, and a later one 64 KB on. */ -}}
+    {{- if lt $end 0 }}{{ if eq $k 0 }}{{ $whole = true }}{{ break }}{{ end }}{{ $end = int (math.Min $size (add $at 65536)) }}{{ end -}}
+    {{- /* Its text is the mark and the pieces after it, up to the end. A thumbnail
+    inside it has a mark of its own. */ -}}
+    {{- $need := sub $end $at -}}
+    {{- range after $k $rest -}}
+      {{- if le $need 0 }}{{ break }}{{ end -}}
+      {{- $parts = printf "%s%s%.*s" $parts $mark (int (math.Max 0 (sub $need 3))) . -}}
+      {{- $need = sub $need (add 3 (len .)) -}}
+    {{- end -}}
+    {{- $at = add $at 3 (len $piece) -}}
+  {{- end -}}
+  {{- if not $whole }}{{ $out = $parts }}{{ end -}}
+{{- else if hasPrefix $bytes "\x89PNG\r\n\x1a\n" -}}
+  {{- $at := 8 }}{{ $done := false }}{{ $first := -1 }}{{ $late := false }}{{ $ended := false -}}
+  {{- range seq 100 }}{{ if $done }}{{ break }}{{ end }}{{ range seq 1000 -}}
+    {{- if gt (add $at 12) $size }}{{ $done = true }}{{ break }}{{ end -}}
+    {{- $length := add (mul (int (index $bytes $at)) 16777216) (mul (int (index $bytes (add $at 1))) 65536) (mul (int (index $bytes (add $at 2))) 256) (int (index $bytes (add $at 3))) -}}
+    {{- /* IDAT, by its numbers: a large picture has thousands. */ -}}
+    {{- if and (eq (int (index $bytes (add $at 4))) 73) (eq (int (index $bytes (add $at 5))) 68) (eq (int (index $bytes (add $at 6))) 65) (eq (int (index $bytes (add $at 7))) 84) -}}
+      {{- if lt $first 0 -}}
+        {{- $first = $at -}}
+        {{- with partial "png-run.html" (dict "bytes" $bytes "first" $at) }}{{ if gt . $at }}{{ $at = . }}{{ continue }}{{ end }}{{ end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $kind := printf "%c%c%c%c" (index $bytes (add $at 4)) (index $bytes (add $at 5)) (index $bytes (add $at 6)) (index $bytes (add $at 7)) -}}
+      {{- if eq $kind "IEND" }}{{ $done = true }}{{ $ended = true }}{{ break }}{{ end -}}
+      {{- if and (ge $first 0) (in (slice "tEXt" "zTXt" "iTXt" "eXIf" "zxIf" "caBX") $kind) }}{{ $late = true }}{{ end -}}
+      {{- if eq $kind "zTXt" }}{{ $packed = true }}{{ end -}}
+      {{- if and (not $packed) (in (slice "tEXt" "iTXt") $kind) -}}
+        {{- $name := "" }}{{ $flag := -1 -}}
+        {{- range seq 0 79 -}}
+          {{- $i := add $at 8 . -}}
+          {{- if or (ge . $length) (ge $i $size) }}{{ break }}{{ end -}}
+          {{- if eq (int (index $bytes $i)) 0 }}{{ if lt (add $i 1) $size }}{{ $flag = int (index $bytes (add $i 1)) }}{{ end }}{{ break }}{{ end -}}
+          {{- $name = printf "%s%c" $name (index $bytes $i) -}}
+        {{- end -}}
+        {{- if or (hasPrefix $name "Raw profile type") (and (eq $kind "iTXt") (eq $flag 1)) }}{{ $packed = true }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $at = add $at 12 $length -}}
+  {{- end }}{{ end -}}
+  {{- if and (ge $first 0) (not $late) $ended }}{{ $out = printf "%.*s" $first $bytes }}{{ end -}}
+{{- end -}}
+{{- return dict "bytes" $out "packed" $packed -}}

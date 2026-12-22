@@ -1,0 +1,18 @@
+{{- /* The site's own render hook for pictures or links, if it has one: a file named
+render-image or render-link in a _markup folder of its layouts. Returns its path, or "".
+
+  partial "own-hook.html" (dict "hook" "image" "folder" "layouts") */ -}}
+{{- $hook := .hook }}{{ $folder := .folder -}}
+{{- $out := "" -}}
+{{- with try (os.ReadDir $folder) -}}
+  {{- range .Value -}}
+    {{- $file := path.Join $folder .Name -}}
+    {{- if $out -}}
+    {{- else if .IsDir -}}
+      {{- $out = partial "own-hook.html" (dict "hook" $hook "folder" $file) -}}
+    {{- else if and (eq (path.Base $folder) "_markup") (findRE (printf `^render-%s(\.|$)` $hook) .Name 1) -}}
+      {{- $out = $file -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

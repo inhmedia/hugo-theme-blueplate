@@ -1,0 +1,45 @@
+{{- /* The daily plates from assets/plates.yaml: `week`, Monday first, and `dates`,
+earliest first. The script picks from these.
+
+A weekday's plate has `plate`, `name` and `day`, 0 to 6 from Monday. A dated one
+has `plate`, `name`, `date` and `shown`, the date in full.
+
+  $plates := partialCached "plates.html" . */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $names := slice "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" -}}
+{{- $week := slice }}{{ $dates := slice -}}
+{{- with resources.Get "plates.yaml" | default (resources.Get "plates.yml") -}}
+  {{- $path := printf "assets/%s" (strings.TrimPrefix "/" .Name) -}}
+  {{- $given := partial "read-yaml.html" . -}}
+  {{- if reflect.IsMap $given -}}
+    {{- $days := slice "mon" "tue" "wed" "thu" "fri" "sat" "sun" -}}
+    {{- partial "keys.html" (dict "of" $given "allowed" (slice "week" "dates") "where" $path) -}}
+    {{- range slice "week" "dates" -}}
+      {{- $part := index $given . -}}
+      {{- if and $part (not (reflect.IsMap $part)) }}{{ warnf "Blueplate: %s, %s: needs a %s in front of each plate, such as %q. Those plates are left out." $path . (cond (eq . "week") "day" "date") (cond (eq . "week") "mon:" "\"2026-12-24\":") }}{{ end -}}
+    {{- end -}}
+    {{- if reflect.IsMap $given.week -}}
+      {{- partial "keys.html" (dict "of" $given.week "allowed" $days "where" (printf "%s, week" $path)) -}}
+      {{- range $i, $day := $days -}}
+        {{- with partial "read-plate.html" (dict "plate" (index $given.week $day) "where" (printf "%s, %s" $path $day) "currency" $settings.currency) -}}
+          {{- $week = $week | append (dict "plate" . "name" (index $names $i) "day" $i) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if reflect.IsMap $given.dates -}}
+      {{- range $key, $plate := $given.dates -}}
+        {{- $date := partial "day.html" $key -}}
+        {{- if not $date -}}
+          {{- errorf "Blueplate: %s, dates: %q isn't a date. Write it as \"2026-12-24\"." $path (string $key) -}}
+        {{- else -}}
+          {{- with partial "read-plate.html" (dict "plate" $plate "where" (printf "%s, %s" $path $date) "currency" $settings.currency) -}}
+            {{- $dates = $dates | append (dict "plate" . "name" (string (time.AsTime $date).Weekday) "date" $date "shown" (partial "long-date.html" $date)) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if and $given (ne $given "unreadable") -}}
+    {{- warnf "Blueplate: %s: needs \"week:\" or \"dates:\" with plates under it. The plates are left out." $path -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict "week" $week "dates" $dates -}}

@@ -1,0 +1,37 @@
+{{- /* The settings of a theme or module, read from its own files as Hugo reads them for
+its mounts and imports: the first there of hugo.toml, hugo.yaml, hugo.yml, hugo.json,
+config.toml, config.yaml, config.yml and config.json, then the files in its
+config/_default/ and in the folder of the environment, such as config/production/,
+merged over what the first file says, so a setting in both comes from them. A file in
+those folders named after a setting, such as module.toml, holds that setting. Checked on
+Hugo 0.147.6 and 0.152.2.
+A file the theme can't read stops the build, as the site's own do in site-cascade.html.
+
+  partialCached "module-settings.html" "themes/extra" "themes/extra" */ -}}
+{{- $folder := . -}}
+{{- $top := slice }}{{ with try (os.ReadDir $folder) }}{{ with .Value }}{{ range . }}{{ if not .IsDir }}{{ $top = $top | append .Name }}{{ end }}{{ end }}{{ end }}{{ end -}}
+{{- $files := slice -}}
+{{- range slice "hugo.toml" "hugo.yaml" "hugo.yml" "hugo.json" "config.toml" "config.yaml" "config.yml" "config.json" }}{{ if and (not $files) (in $top .) }}{{ $files = slice (path.Join $folder .) }}{{ end }}{{ end -}}
+{{- range uniq (slice "_default" hugo.Environment) -}}
+  {{- $dir := path.Join $folder "config" . -}}
+  {{- with try (os.ReadDir $dir) }}{{ with .Value }}{{ range . }}{{ if and (not .IsDir) (findRE `(?i)\.(toml|ya?ml|json)$` .Name 1) }}{{ $files = $files | append (path.Join $dir .Name) }}{{ end }}{{ end }}{{ end }}{{ end -}}
+{{- end -}}
+{{- $all := dict -}}
+{{- range $files -}}
+  {{- $file := . -}}
+  {{- $these := false }}{{ $why := "" -}}
+  {{- with try (os.ReadFile $file) -}}
+    {{- if .Err }}{{ $why = printf "%v" .Err }}{{ else -}}
+      {{- $read := partial "read-settings.html" (dict "text" .Value "format" (path.Ext $file)) -}}
+      {{- $these = $read.value }}{{ $why = $read.why -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if reflect.IsMap $these -}}
+    {{- $name := lower (strings.TrimSuffix (path.Ext $file) (path.Base $file)) -}}
+    {{- if and (hasPrefix $file (path.Join $folder "config/")) (not (in (slice "hugo" "config") $name)) }}{{ $these = dict $name $these }}{{ end -}}
+    {{- $all = merge $all $these -}}
+  {{- else -}}
+    {{- errorf "Blueplate: the theme can't read the settings in %s (%s), so it can't check the folders they name for photos with camera or location data. Fix that file or take it out, then delete the folder Hugo builds into (public/ unless you changed it) before you build again." $file $why -}}
+  {{- end -}}
+{{- end -}}
+{{- return $all -}}

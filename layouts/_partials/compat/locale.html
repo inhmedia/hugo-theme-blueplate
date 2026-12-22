@@ -1,0 +1,7 @@
+{{- /* The site's language tag, such as en-US: params.locale, or else Hugo's own
+setting, which is "locale" from 0.158 and "languageCode" before that. */ -}}
+{{- $locale := site.Params.locale -}}
+{{- if not $locale -}}
+  {{- if ge hugo.Version "0.158.0" }}{{ $locale = site.Language.Locale }}{{ else }}{{ $locale = site.Language.LanguageCode }}{{ end -}}
+{{- end -}}
+{{- return ($locale | default "en") -}}

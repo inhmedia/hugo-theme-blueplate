@@ -1,0 +1,38 @@
+{{- /* A picture in a folder that Hugo publishes as it is, such as static/, for shared
+links: used as it is, with its own size, turned the way its EXIF says, and no size
+when Hugo can't read it. The check in static-photos.html has stopped the build for
+one with camera or location data in it. Returns `url`, `width` and `height`, or
+false when there's no such file.
+
+  partial "as-is.html" "/og-default.png" */ -}}
+{{- $src := . -}}
+{{- $at := strings.TrimPrefix "/" $src -}}
+{{- $file := "" -}}
+{{- range (partialCached "site-folders.html" "site").static -}}
+  {{- if and (not $file) (or (not .at) (hasPrefix $at (printf "%s/" .at))) -}}
+    {{- $try := path.Join .folder (strings.TrimPrefix .at $at) -}}
+    {{- if fileExists $try }}{{ $file = $try }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* The theme's own static/. */ -}}
+{{- if and (not $file) (fileExists (path.Join "static" $at)) }}{{ $file = path.Join "static" $at }}{{ end -}}
+{{- $out := false -}}
+{{- with $file -}}
+  {{- $out = dict "url" (partial "absolute.html" $src) "width" "" "height" "" -}}
+  {{- with try (images.Config $file) -}}
+    {{- if not .Err -}}
+      {{- $width := .Value.Width }}{{ $height := .Value.Height -}}
+      {{- if findRE `(?i)\.(jpe?g|jpe|jif|jfif|tiff?)$` $file 1 -}}
+        {{- with try (resources.FromString (printf "_blueplate/as-is/%s" $at) (os.ReadFile $file)) -}}
+          {{- with .Value -}}
+            {{- $turn := 1 -}}
+            {{- if ge hugo.Version "0.155.3" }}{{ with .Meta }}{{ $turn = .Orientation }}{{ end }}{{ else }}{{ with .Exif }}{{ $turn = .Tags.Orientation | default 1 }}{{ end }}{{ end -}}
+            {{- if ge (int $turn) 5 }}{{ $width = .Height }}{{ $height = .Width }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $out = merge $out (dict "width" $width "height" $height) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

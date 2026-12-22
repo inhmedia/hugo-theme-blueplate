@@ -1,0 +1,4 @@
+{{- /* The address of a copy of a photo, 2000 pixels wide or less, for links. Fails at a
+photo Hugo can't read, so call it with "try". */ -}}
+{{- $img := partial "compat/upright.html" . -}}
+{{- return ($img.Resize (printf "%dx webp" (int (math.Min $img.Width 2000)))).RelPermalink -}}

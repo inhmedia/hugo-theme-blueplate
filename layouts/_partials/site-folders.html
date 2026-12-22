@@ -1,0 +1,70 @@
+{{- /* The folders of the site, as its settings give them. Returns
+  publish    where Hugo builds the site: publishDir, or public/. A build with
+             --destination goes elsewhere, which templates can't see.
+  into       those words for messages
+  assets     assetDir, or assets/
+  layouts    layoutDir, or layouts/
+  resources  resourceDir, or resources/
+  static     the folders Hugo publishes as they are: static/, or those that staticDir
+             names, for the site or a language or in HUGO_STATICDIR, and those mounted
+             into static/; then the folders of themes and modules that Hugo publishes
+             (modules.html). Each is `folder`, from the site's folder when it's in it,
+             and `at`, where its files go on the site; one the site's settings mount
+             has `mount`, and a theme's or module's has `module`, its folder.
+  assetFolders  the folders of assets/: those mounted into it, which take the place of
+             assetDir, or assetDir. Each is `folder` and `at`, as for static.
+
+  partialCached "site-folders.html" "site" */ -}}
+{{- $all := (partialCached "site-cascade.html" "site").all -}}
+{{- $set := dict -}}
+{{- range slice "publishdir" "assetdir" "resourcedir" "layoutdir" }}{{ $key := . }}{{ range partial "pick.html" (dict "map" $all "key" .) }}{{ if and . (eq (printf "%T" .) "string") }}{{ $set = merge $set (dict $key (path.Clean .)) }}{{ end }}{{ end }}{{ end -}}
+{{- range slice "publishdir" "layoutdir" }}{{ $key := . }}{{ with os.Getenv (printf "HUGO_%s" (upper .)) }}{{ $set = merge $set (dict $key (path.Clean .)) }}{{ end }}{{ end -}}
+{{- $out := dict "publish" "public" "into" "the folder Hugo builds into (public/ unless you changed it)" "assets" ($set.assetdir | default "assets") "resources" ($set.resourcedir | default "resources") "layouts" ($set.layoutdir | default "layouts") -}}
+{{- with $set.publishdir }}{{ $out = merge $out (dict "publish" . "into" (printf "the %s folder" .)) }}{{ end -}}
+
+{{- $static := slice }}{{ $assets := slice -}}
+{{- $maps := slice $all }}{{ range partial "pick.html" (dict "map" $all "key" "languages") }}{{ if reflect.IsMap . }}{{ range . }}{{ $maps = $maps | append . }}{{ end }}{{ end }}{{ end -}}
+{{- range $maps -}}
+  {{- if reflect.IsMap . -}}
+    {{- range $key, $value := . -}}
+      {{- if findRE `^staticdir[0-9]*$` (lower $key) 1 -}}
+        {{- range (cond (reflect.IsSlice $value) $value (slice $value)) }}{{ if and . (eq (printf "%T" .) "string") }}{{ $static = $static | append (dict "folder" (path.Clean .) "at" "") }}{{ end }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range partial "pick.html" (dict "map" $all "key" "module") -}}
+  {{- range partial "pick.html" (dict "map" . "key" "mounts") -}}
+    {{- range (cond (reflect.IsSlice .) . slice) -}}
+      {{- $source := "" }}{{ range partial "pick.html" (dict "map" . "key" "source") }}{{ $source = . }}{{ end -}}
+      {{- $target := "" }}{{ range partial "pick.html" (dict "map" . "key" "target") }}{{ $target = . }}{{ end -}}
+      {{- if and $source (eq (printf "%T" $source) "string") (eq (printf "%T" $target) "string") -}}
+        {{- $target = path.Clean $target -}}
+        {{- if or (eq $target "static") (hasPrefix $target "static/") -}}
+          {{- $static = $static | append (dict "folder" (path.Clean $source) "at" (strings.TrimPrefix "/" (strings.TrimPrefix "static" $target)) "mount" true) -}}
+        {{- else if or (eq $target "assets") (hasPrefix $target "assets/") -}}
+          {{- $assets = $assets | append (dict "folder" (path.Clean $source) "at" (strings.TrimPrefix "/" (strings.TrimPrefix "assets" $target))) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $static }}{{ $static = slice (dict "folder" "static" "at" "") }}{{ end -}}
+{{- with os.Getenv "HUGO_STATICDIR" }}{{ $static = $static | append (dict "folder" (path.Clean .) "at" "") }}{{ end -}}
+{{- if not $assets }}{{ $assets = slice (dict "folder" $out.assets "at" "") }}{{ end -}}
+{{- $static = $static | append (partialCached "modules.html" "site").static -}}
+{{- $lists := dict "static" $static "assetFolders" $assets -}}
+{{- range $key, $list := $lists -}}
+  {{- $inside := slice }}{{ $seen := slice -}}
+  {{- range $list -}}
+    {{- $folder := .folder -}}
+    {{- if eq $folder hugo.WorkingDir }}{{ $folder = "." }}{{ else if hasPrefix $folder (printf "%s/" hugo.WorkingDir) }}{{ $folder = strings.TrimPrefix (printf "%s/" hugo.WorkingDir) $folder }}{{ end -}}
+    {{- $folder = path.Clean $folder -}}
+    {{- if not (in $seen (printf "%s|%s" $folder .at)) -}}
+      {{- $seen = $seen | append (printf "%s|%s" $folder .at) -}}
+      {{- $inside = $inside | append (merge . (dict "folder" $folder)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $out = merge $out (dict $key $inside) -}}
+{{- end -}}
+{{- return $out -}}

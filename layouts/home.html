@@ -1,0 +1,56 @@
+{{- /* The home page: whether it's open, today's plate, the first menu, the hours and
+the address. */ -}}
+{{- define "main" }}
+{{- $settings := partialCached "settings.html" . }}
+{{- $parts := partialCached "parts.html" . }}
+{{- $menus := partialCached "menus.html" . }}
+{{ partial "today.html" . }}
+{{- with $menus }}
+{{- $menu := index . 0 }}
+<section class="menu" id="menu" aria-labelledby="menu-heading">
+  <div class="wrap">
+    <div class="menu__head">
+      <h2 id="menu-heading">Menu</h2>
+      {{ partial "key.html" (dict "menus" (first 1 .) "settings" $settings) }}
+    </div>
+    {{- with $menu.note }}
+    <p class="menu__note">{{ . }}</p>
+    {{- end }}
+    {{ partial "courses.html" (dict "menu" $menu "settings" $settings) }}
+    {{- with after 1 . }}
+    {{ partial "jump.html" (dict "menus" . "label" "More menus" "show" true) }}
+    {{- end }}
+  </div>
+</section>
+{{- end }}
+{{- if or $parts.hours $parts.find $parts.groups }}
+<section class="visit wrap{{ if not $parts.groups }} visit--two{{ end }}">
+  {{- if $parts.hours }}
+  <div id="hours">
+    <h2>Hours</h2>
+    {{ partialCached "hours.html" . }}
+  </div>
+  {{- end }}
+  {{- if $parts.find }}
+  <div id="find">
+    <h2>Find us</h2>
+    {{ partialCached "find-us.html" . }}
+  </div>
+  {{- end }}
+  {{- with $parts.groups }}
+  <div id="groups">
+    <h2>{{ .title }}</h2>
+    <p>{{ .message }}</p>
+    {{- with $settings.tel }}
+    <p class="big"><a href="{{ . }}">{{ $settings.phoneShown }}</a></p>
+    {{- end }}
+  </div>
+  {{- end }}
+</section>
+{{- end }}
+{{- with .Content }}
+<div class="menu">
+  <div class="wrap"><div class="prose">{{ . }}</div></div>
+</div>
+{{- end }}
+{{- end }}

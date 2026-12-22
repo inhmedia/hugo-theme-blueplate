@@ -1,0 +1,41 @@
+{{- /* A picture with a caption, in place of Hugo's own shortcode, which publishes the
+original file.
+
+  {{< figure src="kitchen.jpg" alt="The kitchen" caption="The kitchen in 1961" >}}
+
+attr is the credit after the caption, and attrlink makes it a link. link makes the
+picture a link. title is the caption when there's no other. */ -}}
+{{- $page := .Page -}}
+{{- $where := printf "Blueplate: %s: figure:" (partial "file-name.html" $page) -}}
+{{- $given := dict }}{{ if .IsNamedParams }}{{ $given = .Params }}{{ end -}}
+{{- $of := dict -}}
+{{- range slice "src" "alt" "caption" "title" "attr" "attrlink" "link" "class" }}{{ $of = merge $of (dict . (partial "text.html" (index $given .))) }}{{ end -}}
+{{- $picture := "" -}}
+{{- if $of.src -}}
+  {{- $picture = strings.TrimSpace (partial "page-picture.html" (dict "page" $page "src" $of.src "alt" $of.alt "title" "")) -}}
+  {{- partial "printed-original.html" (dict "page" $page "address" $of.src "printed" $picture "partial" "page-picture.html") -}}
+{{- else -}}
+  {{- warnf "%s needs a picture, written as src=\"room.jpg\". It's left out." $where -}}
+{{- end -}}
+{{- if $picture -}}
+  {{- range $name, $_ := $given }}{{ if not (isset $of $name) }}{{ warnf "%s %q does nothing in this theme. It takes src, alt, caption, attr, attrlink, link and class." $where $name }}{{ end }}{{ end -}}
+  {{- if and $of.title $of.caption }}{{ warnf "%s \"title\" isn't printed beside a caption. Put its words in the caption." $where }}{{ end -}}
+  {{- if and $of.attrlink (not $of.attr) }}{{ warnf "%s \"attrlink\" needs attr, the words to link." $where }}{{ end -}}
+  {{- $link := "" }}{{ with $of.link }}{{ $link = partial "page-link.html" (dict "page" $page "address" .) }}{{ partial "printed-original.html" (dict "page" $page "address" . "printed" $link "partial" "page-link.html") }}{{ end -}}
+  {{- $credit := "" -}}
+  {{- with $of.attr -}}
+    {{- $credit = $page.RenderString . -}}
+    {{- with $of.attrlink -}}
+      {{- $to := partial "page-link.html" (dict "page" $page "address" .) -}}
+      {{- partial "printed-original.html" (dict "page" $page "address" . "printed" $to "partial" "page-link.html") -}}
+      {{- with $to }}{{ $credit = printf "<a href=\"%s\">%s</a>" (htmlEscape .) $credit | safeHTML }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $caption := $of.caption | default $of.title -}}
+<figure{{ with $of.class }} class="{{ . }}"{{ end }}>
+  {{- with $link }}<a href="{{ . }}">{{ end -}}
+  {{- $picture | safeHTML -}}
+  {{- with $link }}</a>{{ end -}}
+  {{- if or $caption $credit }}<figcaption>{{ with $caption }}{{ $page.RenderString . }}{{ end }}{{ if and $caption $credit }} {{ end }}{{ $credit }}</figcaption>{{ end -}}
+</figure>
+{{- end -}}

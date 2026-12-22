@@ -1,0 +1,2 @@
+{{- /* A page's title, or its file name in words when it has none. */ -}}
+{{- return (partial "text.html" .Title | default (strings.FirstUpper (replaceRE `[-_]+` " " (path.Base .Path)))) -}}

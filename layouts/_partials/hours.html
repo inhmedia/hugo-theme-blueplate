@@ -1,0 +1,24 @@
+{{- /* The week's hours, then days closed. The script marks today and takes away
+closures that have passed. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $names := slice "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" -}}
+{{- if $settings.hoursGiven }}
+<table class="hours num">
+  <tbody>
+    {{- range $day, $name := $names }}
+    <tr>
+      <th scope="row">{{ $name }}</th>
+      <td>{{ range partial "hours-text.html" (dict "ranges" (index $settings.week $day) "clock" $settings.clock) }}<span>{{ . }}</span> {{ end }}</td>
+    </tr>
+    {{- end }}
+  </tbody>
+</table>
+{{- end }}
+{{- with $settings.closures }}
+<ul class="closures">
+  {{- range sort . "from" }}
+  <li data-last="{{ .last }}">{{ partial "closure-text.html" . }}</li>
+  {{- end }}
+</ul>
+{{- end }}
+{{- /**/ -}}

@@ -1,0 +1,3 @@
+{{- /* Says once that dates print in another language than the site's. */ -}}
+{{- $lang := index (split (lower .) "-") 0 -}}
+{{- warnf "Blueplate: in hugo.toml, params.locale is %q, but dates print in Hugo's language, %q. Add defaultContentLanguage = %q at the top of hugo.toml." . site.Language.Lang $lang -}}

@@ -1,0 +1,11 @@
+{{- /* The name a file has in its folder, whatever the front matter calls it. .Key is the
+only place Hugo has it without publishing the file, as .RelPermalink does. Returns ""
+for a file with % in its name, which Hugo has no address for. */ -}}
+{{- $out := "" -}}
+{{- $file := . -}}
+{{- with try $file.Key -}}
+  {{- with .Value }}{{ $out = partial "unescape.html" (path.Base .) }}{{ end -}}
+{{- end -}}
+{{- /* Hugo puts a number after a picture's: room.jpg_3692465958001747876 */ -}}
+{{- if eq $file.ResourceType "image" }}{{ $out = replaceRE `_[0-9]+$` "" $out }}{{ end -}}
+{{- return $out -}}

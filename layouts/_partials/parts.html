@@ -1,0 +1,7 @@
+{{- /* Which parts the end of the home page has. The header only links to these. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- return dict
+  "hours" (or $settings.hoursGiven (gt (len $settings.closures) 0))
+  "find" (or $settings.addressLine $settings.directions $settings.mapUrl)
+  "groups" $settings.groups
+-}}

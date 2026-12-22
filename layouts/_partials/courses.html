@@ -1,0 +1,44 @@
+{{- /* The sections of one menu, in two columns where there's room.
+
+  partial "courses.html" (dict "menu" $menu "settings" $settings) */ -}}
+{{- $marks := .settings.marks -}}
+<div class="menu__cols">
+  {{- range .menu.sections }}
+  <section class="course">
+    <h3>{{ .name }}</h3>
+    {{- with .note }}
+    <p class="course__note">{{ . }}</p>
+    {{- end }}
+    <ul>
+      {{- range .items }}
+      <li class="dish{{ if .soldOut }} is-gone{{ end }}">
+        <div class="dish__line">
+          <span class="dish__name">{{ .name }}</span>
+          {{- with .marks }}
+          {{- $meanings := slice }}
+          {{- range . }}{{ range where $marks "code" . }}{{ $meanings = $meanings | append .label }}{{ end }}{{ end }}
+          <span class="mark"><span aria-hidden="true">{{ delimit . ", " }}</span> <span class="sr">{{ delimit $meanings ", " }}</span></span>
+          {{- end }}
+          <span class="dish__end">
+            <i></i>
+            {{- if .soldOut }}
+            <span class="gone">Sold out</span>
+            {{- else }}
+            <span class="dish__price num">
+              {{- range .prices }}
+              <span>{{ with .label }}<small>{{ . }} </small>{{ end }}{{ .text }}</span>
+              {{- end }}
+            </span>
+            {{- end }}
+          </span>
+        </div>
+        {{- with .description }}
+        <p>{{ . }}</p>
+        {{- end }}
+      </li>
+      {{- end }}
+    </ul>
+  </section>
+  {{- end }}
+</div>
+{{- /**/ -}}

@@ -1,0 +1,14 @@
+{{- /* A number of 2 or 4 bytes, read from `at`, with the largest byte first unless
+`little`. Returns -1 past the end.
+
+  partial "bytes-number.html" (dict "bytes" $bytes "at" 4 "size" 4 "little" true) */ -}}
+{{- $bytes := .bytes }}{{ $at := int .at }}{{ $size := .size }}{{ $little := .little -}}
+{{- $out := -1 -}}
+{{- if and (ge $at 0) (le (add $at $size) (len $bytes)) -}}
+  {{- $out = 0 -}}
+  {{- range seq 0 (sub $size 1) -}}
+    {{- $i := cond $little (sub (add $at $size) (add . 1)) (add $at .) -}}
+    {{- $out = add (mul $out 256) (int (index $bytes $i)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

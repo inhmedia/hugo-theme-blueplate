@@ -1,0 +1,22 @@
+{{- /* What every page has: the head, the top line, the counter, the footer and the
+links at the bottom of the screen on phones. */ -}}
+{{- partial "checks-once.html" (dict "page" . "for" "html") -}}
+{{- partialCached "originals.html" . .Path -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $toMenu := and .IsHome (gt (len (partialCached "menus.html" .)) 0) -}}
+<!doctype html>
+<html lang="{{ $settings.locale }}">
+  <head>
+    {{ partial "head.html" . }}
+  </head>
+  <body>
+    <a class="skip" href="{{ cond $toMenu "#menu" "#main" }}">{{ cond $toMenu "Skip to the menu" "Skip to the content" }}</a>
+    {{ partial "header.html" . }}
+    <main id="main">
+      {{ block "main" . }}{{ end }}
+    </main>
+    {{ partial "counter.html" . }}
+    {{ partial "footer.html" . }}
+    {{ partial "bar.html" . }}{{ partial "printed-photos.html" . }}
+  </body>
+</html>

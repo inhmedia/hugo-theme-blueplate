@@ -1,0 +1,19 @@
+{{- /* A page from content/, with the hours and the address beside it. The page at
+/menu/ has every menu instead. */ -}}
+{{- define "main" }}
+{{- if eq .Path "/menu" }}
+{{ partial "menu-page.html" . }}
+{{- else }}
+<div class="menu">
+  <div class="wrap">
+    <div class="menu__head">
+      <h1>{{ partial "text.html" .Params.heading | default (partial "page-title.html" .) }}</h1>
+    </div>
+    <div class="page">
+      <div class="prose">{{ .Content }}</div>
+      {{ partialCached "page-side.html" . }}
+    </div>
+  </div>
+</div>
+{{- end }}
+{{- end }}

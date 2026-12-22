@@ -1,0 +1,23 @@
+{{- define "main" }}
+{{- partial "checks-once.html" (dict "page" . "for" "404") }}
+{{- $settings := partialCached "settings.html" . }}
+<div class="menu">
+  <div class="wrap">
+    <div class="menu__head">
+      <h1>Page not found</h1>
+    </div>
+    <div class="page">
+      <div class="prose">
+        <p>There’s no page at this address. The link may be old, or the address may have a typo.</p>
+        <p class="actions">
+          <a class="btn" href="{{ partial "menu-url.html" . }}">See the menu</a>
+          <a class="btn btn--line" href="{{ relURL "" }}">Go to the home page</a>
+          {{- with $settings.tel }}
+          <a class="btn btn--line" href="{{ . }}">Call {{ $settings.phoneShown }}</a>
+          {{- end }}
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{{- end }}

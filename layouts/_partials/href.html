@@ -1,0 +1,18 @@
+{{- /* An address from the settings, ready for a link. A path from the site's root
+gets the folder the site is in, unless it has it already. Phone and chat links
+(tel:, sms:) are kept. An address that runs a script returns "", with a warning.
+
+  partial "href.html" "/jobs/" */ -}}
+{{- $url := partial "text.html" . -}}
+{{- $out := $url -}}
+{{- if findRE `^[^/?#]*:` $url -}}
+  {{- if and (findRE `^[a-zA-Z][a-zA-Z0-9+.-]*:` $url) (not (findRE `(?i)^(javascript|vbscript|data):` $url)) -}}
+    {{- $out = $url | safeURL -}}
+  {{- else -}}
+    {{- warnf "Blueplate: the link %q was left out: it isn't an address a page should link to" $url -}}
+    {{- $out = "" -}}
+  {{- end -}}
+{{- else if and $url (not (findRE `^(#|//)` $url)) (not (hasPrefix $url (relLangURL ""))) -}}
+  {{- $out = relURL (strings.TrimPrefix "/" $url) -}}
+{{- end -}}
+{{- return $out -}}

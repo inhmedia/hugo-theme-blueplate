@@ -1,0 +1,7 @@
+{{- /* A whole address, for structured data and shared links. */ -}}
+{{- $url := string (partial "href.html" .) -}}
+{{- if and (hasPrefix $url "/") (not (hasPrefix $url "//")) -}}
+  {{- $home := urls.Parse (absLangURL "") -}}
+  {{- if $home.Host }}{{ $url = printf "%s://%s%s" $home.Scheme $home.Host $url }}{{ end -}}
+{{- end -}}
+{{- return $url -}}

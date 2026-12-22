@@ -1,0 +1,19 @@
+{{- /* The hours, the address and the phone number beside a page. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $parts := partialCached "parts.html" . -}}
+{{- if or $parts.hours $parts.find $settings.tel }}
+<aside class="page__side" aria-label="Hours and address">
+  {{- if $parts.hours }}
+  <h2>Hours</h2>
+  {{ partialCached "hours.html" . }}
+  {{- end }}
+  {{- if $parts.find }}
+  <h2>Find us</h2>
+  {{ partialCached "find-us.html" . }}
+  {{- end }}
+  {{- with $settings.tel }}
+  <p class="big"><a href="{{ . }}">{{ $settings.phoneShown }}</a></p>
+  {{- end }}
+</aside>
+{{- end }}
+{{- /**/ -}}

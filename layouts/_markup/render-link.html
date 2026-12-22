@@ -1,0 +1,4 @@
+{{- /* A link in Markdown. Without an address, only its words are printed. */ -}}
+{{- $url := partial "page-link.html" (dict "page" .PageInner "address" .Destination) -}}
+{{- partial "printed-original.html" (dict "page" .PageInner "address" .Destination "printed" $url "partial" "page-link.html") -}}
+{{- partial "link-tag.html" (dict "url" $url "title" .Title "text" .Text) -}}

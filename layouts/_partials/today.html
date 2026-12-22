@@ -1,0 +1,73 @@
+{{- /* The name, the open line and the plates. This is what the page says on any
+day. assets/js/scripts/today.ts then picks today's plate and says if it's open. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $plates := partialCached "plates.html" . -}}
+{{- $changes := or $plates.week $plates.dates -}}
+{{- $dish := cond (gt (len $plates.week) 0) false $settings.dish -}}
+{{- /* Without hours or a time zone, there's nothing for the script to work out. */ -}}
+{{- $scripted := and $settings.hoursGiven $settings.timeZone -}}
+{{- if and $changes $scripted }}
+{{- /* Runs before the plates are drawn, so the list doesn't show first and then change. If today.ts doesn't finish, the list comes back. */}}
+<script>
+if ('noModule' in HTMLScriptElement.prototype) {
+  const { classList } = document.documentElement;
+  classList.add('js');
+  addEventListener('load', () => classList.contains('ready') || classList.remove('js'));
+}
+</script>
+{{- end }}
+<section class="today wrap{{ if not (or $changes $dish) }} today--solo{{ end }}">
+  <div>
+    {{- with $settings.title }}
+    <h1>{{ . }}</h1>
+    {{- end }}
+    {{- with $settings.hoursSummary | default (cond $settings.hoursGiven (partial "hours-summary.html" $settings.week) "") }}
+    <p class="state" id="state">{{ . }}</p>
+    {{- end }}
+    {{- with $settings.intro }}
+    <p class="today__where">{{ . }}</p>
+    {{- end }}
+    <p class="actions">
+      {{- if partialCached "menus.html" . }}
+      <a class="btn" href="#menu">See the menu</a>
+      {{- end }}
+      {{- with $settings.order }}
+      <a class="btn btn--line" href="{{ . }}">Order online</a>
+      {{- end }}
+      {{- with $settings.reserve }}
+      <a class="btn btn--line" href="{{ . }}">Book a table</a>
+      {{- end }}
+      {{- with $settings.tel }}
+      <a class="btn btn--line" href="{{ . }}">Call {{ $settings.phoneShown }}</a>
+      {{- end }}
+    </p>
+    {{- with $plates.week }}
+    <div class="week">
+      <p id="week-label">{{ $settings.specials.week }}</p>
+      <div role="group" aria-labelledby="week-label">
+        {{- range . }}
+        <button class="day" type="button" data-day="{{ .day }}" aria-label="{{ .name }}">{{ substr .name 0 3 }}</button>
+        {{- end }}
+      </div>
+    </div>
+    {{- end }}
+  </div>
+  {{- if or $changes $dish }}
+  {{ partial "plate.html" (dict "plates" $plates "dish" $dish "title" $settings.specials.title) }}
+  {{- end }}
+</section>
+{{- if $scripted }}
+{{- $closures := slice }}
+{{- range $settings.closures }}
+  {{- $closure := dict "from" .from }}
+  {{- with .to }}{{ $closure = merge $closure (dict "to" .) }}{{ end }}
+  {{- with .note }}{{ $closure = merge $closure (dict "note" .) }}{{ end }}
+  {{- $closures = $closures | append $closure }}
+{{- end }}
+<script type="application/json" id="hours-data">{{ dict "week" $settings.week "closures" $closures "timeZone" $settings.timeZone "clock" $settings.clock "locale" $settings.locale | jsonify | safeJS }}</script>
+{{- /* In the page itself, so the plate isn't empty while a file loads. */}}
+{{- with resources.Get "js/scripts/today.ts" | js.Build (dict "targetPath" "js/today.js" "format" "esm" "target" "es2022" "minify" true) }}
+<script type="module">{{ strings.TrimSpace .Content | safeJS }}</script>
+{{- end }}
+{{- end }}
+{{- /**/ -}}

@@ -1,0 +1,22 @@
+{{- /* A week from hours/parse.html as schema.org OpeningHoursSpecification, one entry per set of days that share hours. Same as specification() in hours.ts. */ -}}
+{{- $names := slice "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" -}}
+{{- $order := slice -}}
+{{- $days := dict -}}
+{{- $times := dict -}}
+{{- range $day, $ranges := . -}}
+	{{- range $ranges -}}
+		{{- $close := mod .close 1440 -}}
+		{{- $opens := printf "%02d:%02d" (div .open 60) (mod .open 60) -}}
+		{{- $closes := cond (eq .close 1440) "23:59" (printf "%02d:%02d" (div $close 60) (mod $close 60)) -}}
+		{{- $key := print $opens $closes -}}
+		{{- if not (isset $days $key) -}}{{- $order = $order | append $key -}}{{- end -}}
+		{{- $days = merge $days (dict $key (index $days $key | default slice | append (index $names $day))) -}}
+		{{- $times = merge $times (dict $key (dict "opens" $opens "closes" $closes)) -}}
+	{{- end -}}
+{{- end -}}
+{{- $out := slice -}}
+{{- range $order -}}
+	{{- $t := index $times . -}}
+	{{- $out = $out | append (dict "@type" "OpeningHoursSpecification" "dayOfWeek" (index $days .) "opens" $t.opens "closes" $t.closes) -}}
+{{- end -}}
+{{- return $out -}}

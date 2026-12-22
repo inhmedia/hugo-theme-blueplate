@@ -1,0 +1,50 @@
+{{- /* The blue plate. Without the script, the plates are a list of days. With it,
+one of them shows on the plate. The names have fixed places there, so a long one is
+set smaller: see fit.html.
+
+  partial "plate.html" (dict "plates" $plates "dish" $dish "title" "Blue plates")
+
+"dish" is the one from the settings, for days with no plate, or false. */ -}}
+{{- $changes := or .plates.week .plates.dates -}}
+{{- $meals := slice -}}
+{{- range .plates.week }}{{ $meals = $meals | append . }}{{ end -}}
+{{- range .plates.dates }}{{ $meals = $meals | append . }}{{ end -}}
+{{- with .dish }}{{ $meals = $meals | append (dict "plate" . "dish" true "name" (cond (gt (len $meals) 0) "Other days" "")) }}{{ end -}}
+<div class="plate{{ if $changes }} plate--week{{ end }}" id="plate">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="98" cy="98" r="96" fill="var(--color-plate)"></circle>
+    <circle cx="98" cy="98" r="91" fill="none" stroke="var(--color-china)" stroke-width="1.6"></circle>
+    <circle cx="98" cy="98" r="87.5" fill="none" stroke="var(--color-china)" stroke-width="0.6"></circle>
+    <g fill="var(--color-well)" stroke="var(--color-plate-rim)" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M22 93a4 4 0 0 1-4-4.600A81 81 0 0 1 178 88.400a4 4 0 0 1-4 4.600z"></path>
+      <path d="M22 103h68a4 4 0 0 1 4 4v68a4 4 0 0 1-4.600 4A81 81 0 0 1 18 107.600a4 4 0 0 1 4-4.600z"></path>
+      <path d="M174 103h-68a4 4 0 0 0-4 4v68a4 4 0 0 0 4.600 4A81 81 0 0 0 178 107.600a4 4 0 0 0-4-4.600z"></path>
+    </g>
+    <circle cx="170" cy="170" r="31" fill="var(--color-sky)"></circle>
+    <circle cx="170" cy="170" r="29.5" fill="var(--color-china)"></circle>
+    <circle cx="170" cy="170" r="26.5" fill="none" stroke="var(--color-red)" stroke-width="0.9"></circle>
+    <circle cx="170" cy="170" r="24" fill="var(--color-coffee)"></circle>
+  </svg>
+  <h2 class="plate__title">{{ .title }}</h2>
+  <ul>
+    {{- range $meals }}
+    {{- $main := .plate.main }}
+    {{- $a := index .plate.sides 0 }}
+    {{- $b := index .plate.sides 1 }}
+    {{- /* Past these lengths a name takes three lines or more, and the words on the cup take two. */}}
+    {{- $long := dict }}
+    {{- range $part, $check := dict "main" (slice $main 22) "a" (slice $a 18) "b" (slice $b 18) "with" (slice .plate.with 6) }}
+      {{- $long = merge $long (dict $part (gt (strings.RuneCount (replace (index $check 0) "\u00ad" "")) (index $check 1))) }}
+    {{- end }}
+    <li class="plate__meal{{ if not $changes }} is-on{{ end }}"{{ if isset . "day" }} data-day="{{ .day }}"{{ end }}{{ with .date }} data-date="{{ . }}"{{ end }}{{ if .dish }} data-dish="true"{{ end }}>
+      {{- if .name }}
+      <p class="plate__day">{{ .name }}{{ with .shown }}<span>, {{ . }}</span>{{ end }}</p>
+      {{- end }}
+      <h3 class="plate__name plate__name--main{{ if $long.main }} plate__name--long{{ end }}" style="--fit: {{ partial "fit.html" (dict "text" $main "part" "main" "long" $long.main) }}">{{ partial "plate-name.html" $main }}</h3>
+      <p class="plate__sides{{ if or $long.a $long.b }} plate__sides--long{{ end }}"><span class="plate__name plate__name--a" style="--fit: {{ partial "fit.html" (dict "text" $a "part" "left" "long" $long.a) }}">{{ partial "plate-name.html" $a }}</span><span class="plate__comma">, </span><span class="plate__name plate__name--b" style="--fit: {{ partial "fit.html" (dict "text" $b "part" "right" "long" $long.b) }}">{{ partial "plate-name.html" $b }}</span></p>
+      <p class="plate__cup"><span><b style="--fit: {{ partial "fit.html" (dict "text" .plate.price "part" "price" "long" $long.with) }}">{{ .plate.price }}</b>{{ with .plate.with }} with {{ . }}{{ end }}</span></p>
+    </li>
+    {{- end }}
+  </ul>
+</div>
+{{- /**/ -}}

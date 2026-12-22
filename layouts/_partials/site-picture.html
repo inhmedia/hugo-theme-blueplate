@@ -1,0 +1,28 @@
+{{- /* The site's picture for shared links, from defaultImage. A photo in assets/ is
+published as a copy cropped to 1200 by 630, without its camera or location data. One
+in static/ is used as it is, with its own size. Any other address is used as it is,
+with no size. Returns `url`, `width` and `height`.
+
+  partialCached "site-picture.html" "/og-default.png" "/og-default.png" site.Language.Lang */ -}}
+{{- $src := . -}}
+{{- $out := dict "url" (partial "absolute.html" $src) "width" "" "height" "" -}}
+{{- if and $src (hasPrefix $src "/") (not (hasPrefix $src "//")) -}}
+  {{- with partial "file.html" (dict "page" site.Home "address" $src) -}}
+    {{- $file := . -}}
+    {{- if eq (partial "file-kind.html" .) "photo" -}}
+      {{- with try (partial "crop.html" .) -}}
+        {{- if .Err -}}
+          {{- warnf "Blueplate: in hugo.toml, params.defaultImage.src: Hugo can't read %q, so a page without a picture of its own has none for shared links. It may be damaged, or another kind of photo. Save it as a JPEG." (partial "own-name.html" $file | default $file.Name) -}}
+          {{- $out = dict "url" "" "width" "" "height" "" -}}
+        {{- else -}}
+          {{- $out = .Value -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $out = merge $out (dict "url" .Permalink) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- with partial "as-is.html" $src }}{{ $out = . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

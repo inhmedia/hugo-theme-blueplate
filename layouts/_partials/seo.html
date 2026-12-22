@@ -1,0 +1,78 @@
+{{- /* The head of every page: title, description, robots, canonical address, Open
+Graph, Twitter card and structured data. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $is404 := eq .Kind "404" -}}
+{{- $isMenu := eq .Path "/menu" -}}
+
+{{- $title := "" }}{{ $longTitle := "" }}{{ $description := "" -}}
+{{- if .IsHome -}}
+  {{- $title = $settings.title -}}
+  {{- $longTitle = $title -}}
+  {{- with $settings.tagline }}{{ $longTitle = printf "%s: %s" $title . }}{{ end -}}
+  {{- $description = partial "text.html" .Description -}}
+{{- else -}}
+  {{- $title = partial "page-title.html" . -}}
+  {{- if $is404 -}}
+    {{- $title = "Page not found" -}}
+    {{- $description = printf "There’s no page at this address on the %s website." $settings.title -}}
+  {{- else if $isMenu -}}
+    {{- $description = partial "text.html" .Description | default (partial "menu-description.html" .) -}}
+  {{- else -}}
+    {{- $description = partial "page-description.html" . -}}
+  {{- end -}}
+  {{- $longTitle = printf "%s | %s" $title $settings.title -}}
+{{- end -}}
+{{- $description = $description | default $settings.description -}}
+{{- $pageTitle := cond (gt (strings.RuneCount $longTitle) 60) $title $longTitle -}}
+{{- /* Hugo calls the 404 page /404.html, which is where it's built. */ -}}
+{{- $address := .Permalink -}}
+
+{{- /* The picture for shared links: the page's own, cropped to 1200 by 630, or the site's. */ -}}
+{{- $image := dict "url" "" "alt" "" "width" 1200 "height" 630 -}}
+{{- with $settings.defaultImage.src }}{{ $image = merge $image (partialCached "site-picture.html" . . site.Language.Lang) (dict "alt" $settings.defaultImage.alt) }}{{ end -}}
+{{- with partial "text.html" .Params.image -}}
+  {{- with partial "share-picture.html" (dict "page" $ "src" .) -}}
+    {{- $image = merge . (dict "alt" (partial "text.html" $.Params.imageAlt | default $title)) -}}
+  {{- end -}}
+{{- end }}
+<title>{{ $pageTitle }}</title>
+{{- with $description }}
+<meta name="description" content="{{ . }}">
+{{- end }}
+{{- if or $is404 (partial "switch.html" .Params.noindex) }}
+<meta name="robots" content="noindex">
+{{- end }}
+{{- if not $is404 }}
+<link rel="canonical" href="{{ $address }}">
+{{- end }}
+<meta name="author" content="{{ $settings.author }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ $settings.title }}">
+<meta property="og:title" content="{{ $title }}">
+{{- with $description }}
+<meta property="og:description" content="{{ . }}">
+{{- end }}
+{{- if not $is404 }}
+<meta property="og:url" content="{{ $address }}">
+{{- end }}
+<meta property="og:locale" content="{{ replace $settings.locale "-" "_" }}">
+{{- if $image.url }}
+<meta property="og:image" content="{{ $image.url }}">
+{{- if $image.width }}
+<meta property="og:image:width" content="{{ $image.width }}">
+<meta property="og:image:height" content="{{ $image.height }}">
+{{- end }}
+<meta property="og:image:alt" content="{{ $image.alt }}">
+{{- end }}
+<meta name="twitter:card" content="{{ cond (eq $image.url "") "summary" "summary_large_image" }}">
+<meta name="twitter:title" content="{{ $title }}">
+{{- with $description }}
+<meta name="twitter:description" content="{{ . }}">
+{{- end }}
+{{- if $image.url }}
+<meta name="twitter:image" content="{{ $image.url }}">
+<meta name="twitter:image:alt" content="{{ $image.alt }}">
+{{- end }}
+{{- $pageType := cond (partial "switch.html" .Params.about) "AboutPage" "WebPage" }}
+<script type="application/ld+json">{{ partial "schema.html" (dict "page" . "settings" $settings "address" $address "title" $pageTitle "description" $description "image" $image.url "type" $pageType) | jsonify | safeJS }}</script>
+{{- /**/ -}}

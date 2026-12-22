@@ -1,0 +1,4 @@
+{{- /* The address of the page with every menu. */ -}}
+{{- $url := relURL "menu/" -}}
+{{- with site.GetPage "/menu" }}{{ with .RelPermalink }}{{ $url = . }}{{ end }}{{ end -}}
+{{- return $url -}}

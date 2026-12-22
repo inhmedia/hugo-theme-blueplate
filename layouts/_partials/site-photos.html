@@ -1,0 +1,38 @@
+{{- /* The photos of the site that the theme publishes only as copies: those beside a page
+and those in assets/. Each is `name`, its file, for messages; `forms`, the ways a page
+can have its address (address-forms.html); and `ends`, the last part of each of them, in
+small letters, to look for first.
+
+  partialCached "site-photos.html" "site" site.Language.Lang */ -}}
+{{- $photo := `(?i)\.(jpe?g|jpe|jif|jfif|png|apng|webp|gif|bmp|ico|tiff?|heic|heif|avif|jxl|3fr|ari|arw|bay|cr2|cr3|crw|dcr|dng|erf|fff|gpr|hif|iiq|k25|kdc|mef|mos|mrw|nef|nrw|orf|pef|ptx|raf|raw|rw2|rwl|sr2|srf|srw|x3f)$` -}}
+{{- $folders := partialCached "site-folders.html" "site" -}}
+{{- $found := slice -}}
+{{- range $page := site.Pages -}}
+  {{- $dir := "" }}{{ with .File }}{{ $dir = path.Dir (partial "file-name.html" $page) }}{{ end -}}
+  {{- $at := "" }}{{ $linked := false }}{{ with .RelPermalink }}{{ $at = strings.TrimPrefix "/" (strings.TrimPrefix (relURL "") .) }}{{ $linked = true }}{{ end -}}
+  {{- range .Resources -}}
+    {{- $own := partial "own-name.html" . -}}
+    {{- if and (ne .ResourceType "page") (or (eq (partial "file-kind.html" .) "photo") (findRE $photo $own 1)) -}}
+      {{- with partial "address-forms.html" . -}}
+        {{- $file := strings.TrimPrefix "/" (partial "unescape.html" (index . 0)) -}}
+        {{- /* Its path in the page's folder, from where Hugo publishes it. */ -}}
+        {{- if and $linked (hasPrefix $file $at) }}{{ $file = strings.TrimPrefix $at $file }}{{ else }}{{ $file = $own }}{{ end -}}
+        {{- $found = $found | append (dict "name" (cond (ne $dir "") (path.Join $dir $file) $file) "forms" . "own" $own) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $file := resources.Match "**" -}}
+  {{- $own := partial "own-name.html" . -}}
+  {{- if or (eq (partial "file-kind.html" .) "photo") (findRE $photo $own 1) -}}
+    {{- with partial "address-forms.html" . -}}
+      {{- $found = $found | append (dict "name" (partial "asset-file.html" (dict "name" $file.Name "folders" $folders.assetFolders)) "forms" . "own" $own) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $out := slice -}}
+{{- range $found -}}
+  {{- $ends := slice }}{{ range .forms }}{{ $ends = $ends | append (lower (path.Base .)) }}{{ end -}}
+  {{- $out = $out | append (merge . (dict "ends" (uniq $ends))) -}}
+{{- end -}}
+{{- return $out -}}

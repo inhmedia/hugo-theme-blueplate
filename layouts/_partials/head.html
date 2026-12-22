@@ -1,0 +1,21 @@
+{{- /* Everything in <head>: fonts, search and sharing tags, the icon and the stylesheet. */ -}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{- /* Only fonts that fonts.css has: a site can have a fonts.css of its own. The files
+for other alphabets load only on pages that use their letters. */ -}}
+{{- $fonts := (resources.Get "css/fonts.css").Content -}}
+{{- range slice "besley-latin-wght-normal.woff2" "libre-franklin-latin-wght-normal.woff2" }}
+{{- if in $fonts . }}
+<link rel="preload" href="{{ relURL (printf "fonts/%s" .) }}" as="font" type="font/woff2" crossorigin>
+{{- end }}
+{{- end }}
+{{ partial "seo.html" . }}
+<link rel="icon" href="{{ relURL "favicon.svg" }}" type="image/svg+xml">
+<link rel="sitemap" href="{{ relURL "sitemap.xml" }}">
+{{ hugo.Generator }}
+{{- $sheets := slice -}}
+{{- range slice "fonts" "tokens" "global" "components" "hugo" }}{{ $sheets = $sheets | append (resources.Get (printf "css/%s.css" .)) }}{{ end -}}
+{{- with $sheets | resources.Concat "css/blueplate.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ .RelPermalink }}">
+{{- end }}
+{{- /**/ -}}

@@ -1,0 +1,20 @@
+{{- /* Stops the build when the folder Hugo builds into still has the original of one
+of a page's photos, left by a build that published it. Hugo doesn't clear the folder,
+so it would go out with the site. A file of the same name in static/ is the owner's own.
+The folder is publishDir, or public/: templates can't see one given with --destination.
+
+  partial "leftovers.html" (dict "page" . "photos" $photos) */ -}}
+{{- $page := .page -}}
+{{- $language := strings.TrimPrefix (relURL "") (relLangURL "") -}}
+{{- $into := (partialCached "site-folders.html" "site").publish -}}
+{{- range .photos -}}
+  {{- $name := partial "own-name.html" . -}}
+  {{- with try .Key -}}
+    {{- with .Value -}}
+      {{- $at := strings.TrimPrefix "/" (path.Join $language (partial "unescape.html" (path.Dir .)) $name) -}}
+      {{- if and $name (fileExists (path.Join $into $at)) (not (partial "in-static.html" $at)) -}}
+        {{- errorf "Blueplate: %s: %s is the original of %s, left by an earlier build. A photo can have the place it was taken in it. Delete the %s folder before you build again." (partial "file-name.html" $page) (path.Join $into $at) $name $into -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

@@ -1,0 +1,10 @@
+{{- /* The build settings in a map, under "build" or the older "_build": a list of
+`key` and `value`.
+
+  partial "builds-in.html" $front */ -}}
+{{- $out := slice -}}
+{{- $map := . -}}
+{{- range $key := slice "build" "_build" -}}
+  {{- range partial "pick.html" (dict "map" $map "key" $key) }}{{ $out = $out | append (dict "key" $key "value" .) }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

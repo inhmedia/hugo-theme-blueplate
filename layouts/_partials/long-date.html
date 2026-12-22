@@ -1,0 +1,20 @@
+{{- /* "2026-12-24" in full. The words come from Hugo's language, and in English
+the order from the country in params.locale: "December 24, 2026" or "24 December
+2026". These are the countries browsers write with the day first.
+
+  partial "long-date.html" "2026-12-24" */ -}}
+{{- $date := time.AsTime . -}}
+{{- $locale := partialCached "locale.html" . -}}
+{{- $own := lower site.Language.Lang -}}
+{{- $out := time.Format ":date_long" $date -}}
+{{- if eq $own "en" -}}
+  {{- if findRE `(?i)^en-(BW|BZ|MT|RH|ZA|ZW)$` $locale -}}
+    {{- $out = $date.Format "02 January 2006" -}}
+  {{- else if findRE `(?i)^en-(001|150|AE|AG|AI|AT|AU|BB|BE|BM|BS|CC|CH|CK|CM|CT|CX|CY|CZ|DD|DE|DG|DK|DM|ER|ES|FI|FJ|FK|FM|FR|FX|GB|GD|GG|GH|GI|GM|GS|GY|HK|HU|ID|IE|IL|IM|IN|IO|IT|JE|JM|KE|KI|KN|KY|LC|LR|LS|MG|MO|MS|MU|MV|MW|MY|NA|NF|NG|NH|NL|NO|NR|NU|NZ|PC|PG|PK|PL|PN|PT|PW|RO|RW|SB|SC|SD|SE|SG|SH|SI|SK|SL|SS|SX|SZ|TC|TK|TO|TT|TV|TZ|UG|UK|VC|VG|VU|WS|ZM)$` $locale -}}
+    {{- $out = $date.Format "2 January 2006" -}}
+  {{- end -}}
+{{- end -}}
+{{- if ne (index (split (lower $locale) "-") 0) (index (split $own "-") 0) -}}
+  {{- partialCached "other-language.html" $locale -}}
+{{- end -}}
+{{- return $out -}}

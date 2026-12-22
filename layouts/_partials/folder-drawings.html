@@ -1,0 +1,21 @@
+{{- /* Stops the build for a drawing beside a page Hugo has but site.GetPage can't find,
+with camera or location data in it or in a picture inside it, as originals.html does
+for the pages it finds. A page's own folder (index.md) has its subfolders' too.
+
+  partial "folder-drawings.html" (dict "page" "content/Fête/index.md" "folder" "content/Fête" "at" "" "deep" true) */ -}}
+{{- $page := .page }}{{ $folder := .folder }}{{ $at := .at }}{{ $deep := .deep -}}
+{{- with try (os.ReadDir $folder) -}}
+  {{- range .Value -}}
+    {{- $name := path.Join $at .Name -}}
+    {{- if .IsDir -}}
+      {{- if $deep }}{{ partial "folder-drawings.html" (dict "page" $page "folder" (path.Join $folder .Name) "at" $name "deep" true) }}{{ end -}}
+    {{- else if eq (partial "name-kind.html" .Name) "svg" -}}
+      {{- with try (os.ReadFile (path.Join $folder .Name)) -}}
+        {{- with and (not .Err) (partial "svg-data.html" (dict "text" .Value)) -}}
+          {{- $say := partial "svg-why.html" . -}}
+          {{- errorf "Blueplate: %s: %s %s, and a drawing is published as it is. %s Then delete %s before you build again." $page $name $say.why $say.advice (partialCached "site-folders.html" "site").into -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

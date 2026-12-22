@@ -1,0 +1,11 @@
+{{- /* "Closed December 25 to December 26, 2026. Christmas holiday." Dates in the same
+year print it once. */ -}}
+{{- $dates := partial "long-date.html" .last -}}
+{{- if ne .from .last -}}
+  {{- $first := partial "long-date.html" .from -}}
+  {{- if eq (substr .from 0 4) (substr .last 0 4) }}{{ $first = replaceRE `(,| de)? \d{4}$` "" $first }}{{ end -}}
+  {{- $dates = printf "%s to %s" $first $dates -}}
+{{- end -}}
+{{- $out := printf "Closed %s." $dates -}}
+{{- with .note }}{{ $out = printf "%s %s%s" $out . (cond (findRE `[.!?]$` . | len | eq 1) "" ".") }}{{ end -}}
+{{- return $out -}}

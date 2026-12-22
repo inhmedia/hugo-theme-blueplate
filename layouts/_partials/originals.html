@@ -1,0 +1,28 @@
+{{- /* Stops the build when Hugo would publish the photos beside a page as they are, or
+when an earlier build left one in public/. Hugo publishes them unless the page's build
+settings have publishResources off. Stops for a drawing beside the page with camera or
+location data in it or in a picture inside it, used or not, since a drawing is
+published as it is. */ -}}
+{{- $page := . -}}
+{{- range $file := .Resources -}}
+  {{- if eq (partial "file-kind.html" $file) "svg" -}}
+    {{- with partial "svg-data.html" (dict "text" $file.Content) -}}
+      {{- $say := partial "svg-why.html" . -}}
+      {{- errorf "Blueplate: %s: %s %s, and a drawing is published as it is. %s Then delete %s before you build again." (partial "file-name.html" $page) (partial "own-name.html" $file | default $file.Name) $say.why $say.advice (partialCached "site-folders.html" "site").into -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $photos := slice -}}
+{{- range .Resources }}{{ if and (ne .ResourceType "page") (not (in (slice "svg" "file") (partial "file-kind.html" .))) }}{{ $photos = $photos | append . }}{{ end }}{{ end -}}
+{{- with $photos -}}
+  {{- $where := partial "file-name.html" $page -}}
+  {{- $names := slice }}{{ range . }}{{ $names = $names | append (partial "own-name.html" . | default .Name) }}{{ end -}}
+  {{- $from := partial "build-source.html" $page -}}
+  {{- if $from.unsure -}}
+    {{- errorf "Blueplate: %s: \"build\" under params hides the page's build settings, so the theme can't tell whether Hugo would publish %s as it is. Give that setting another name, or add \"build\" with \"publishResources: false\" to the front matter. Then delete %s before you build again." $where (delimit $names ", ") (partialCached "site-folders.html" "site").into -}}
+  {{- else if not $from.kept -}}
+    {{- errorf "Blueplate: %s: Hugo would publish %s as it is, and a photo can have the place it was taken in it. %s Then delete %s before you build again." $where (delimit $names ", ") $from.advice (partialCached "site-folders.html" "site").into -}}
+  {{- else -}}
+    {{- partial "leftovers.html" (dict "page" $page "photos" $photos) -}}
+  {{- end -}}
+{{- end -}}

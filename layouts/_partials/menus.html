@@ -1,0 +1,72 @@
+{{- /* Every menu from assets/menus/, checked and in order. The first one is on the
+home page. Sections without dishes are left out. A menu's id is its file name.
+
+Each is `id`, `name`, `note` and `sections`. A section has `name`, `note` and
+`items`, and a dish `name`, `description`, `marks`, `soldOut` and `prices`.
+
+  $menus := partialCached "menus.html" . */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $codes := $settings.codes -}}
+{{- $menus := slice -}}
+{{- range $file := resources.Match "menus/**.{yaml,yml}" -}}
+  {{- $path := printf "assets/%s" (strings.TrimPrefix "/" .Name) -}}
+  {{- $id := slice -}}
+  {{- range split (replaceRE `^/?menus/|\.ya?ml$` "" (lower .Name)) "/" -}}
+    {{- $id = $id | append (replace (replaceRE `[^\p{L}\p{M}\p{N}\p{Pc}\- ]` "" .) " " "-") -}}
+  {{- end -}}
+  {{- $id = delimit $id "/" -}}
+  {{- $menu := partial "read-yaml.html" . -}}
+  {{- if eq $id "main" -}}
+    {{- /* The page's <main> has this id already. */ -}}
+    {{- errorf "Blueplate: %s: this name can't be used for a menu. Call the file something else, such as main-menu.yaml." $path -}}
+  {{- else if eq $menu "unreadable" -}}
+  {{- else if not (reflect.IsMap $menu) -}}
+    {{- warnf "Blueplate: %s: needs a name and sections. The menu is left out." $path -}}
+  {{- else -}}
+    {{- partial "keys.html" (dict "of" $menu "allowed" (slice "name" "note" "order" "sections") "where" $path) -}}
+    {{- $sections := slice -}}
+    {{- if and $menu.sections (not (reflect.IsSlice $menu.sections)) -}}
+      {{- warnf "Blueplate: %s: sections: needs a list, with \"- name:\" in front of each section. The menu is left out." $path -}}
+    {{- else -}}
+      {{- range $s, $section := $menu.sections | default slice -}}
+        {{- $title := "" }}{{ $given := slice -}}
+        {{- if reflect.IsMap $section -}}
+          {{- $title = partial "text.html" $section.name -}}
+          {{- $given = $section.items -}}
+        {{- end -}}
+        {{- $at := printf "%s, %s" $path (cond (eq $title "") (printf "section %d" (add $s 1)) $title) -}}
+        {{- if not $title -}}
+          {{- warnf "Blueplate: %s: needs a name. The section is left out." $at -}}
+        {{- else if and $given (not (reflect.IsSlice $given)) -}}
+          {{- warnf "Blueplate: %s: items: needs a list, with \"- name:\" in front of each dish. The section is left out." $at -}}
+        {{- else -}}
+          {{- partial "keys.html" (dict "of" $section "allowed" (slice "name" "note" "items") "where" $at) -}}
+          {{- $items := slice -}}
+          {{- range $i, $dish := $given | default slice -}}
+            {{- with partial "read-dish.html" (dict "dish" $dish "number" (add $i 1) "where" $at "settings" $settings) }}{{ $items = $items | append . }}{{ end -}}
+          {{- end -}}
+          {{- if $items }}{{ $sections = $sections | append (dict "name" $title "note" (partial "text.html" $section.note) "items" $items) }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $name := partial "text.html" $menu.name -}}
+    {{- $order := partial "text.html" $menu.order | default "100" -}}
+    {{- if not (findRE `^-?[0-9]+(\.[0-9]+)?$` $order) -}}
+      {{- warnf "Blueplate: %s: order: needs a number. The lowest is on the home page." $path -}}
+      {{- $order = "100" -}}
+    {{- end -}}
+    {{- if not $name -}}
+      {{- warnf "Blueplate: %s: needs a name. The menu is left out." $path -}}
+    {{- else if $sections -}}
+      {{- $menus = $menus | append (dict "id" $id "name" $name "note" (partial "text.html" $menu.note) "order" (float $order) "sections" $sections) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* By order, and by name where that's the same. */ -}}
+{{- $sorted := slice -}}
+{{- $orders := slice -}}
+{{- range $menus }}{{ $orders = $orders | append .order }}{{ end -}}
+{{- range sort (uniq $orders) -}}
+  {{- range sort (where $menus "order" .) "name" }}{{ $sorted = $sorted | append . }}{{ end -}}
+{{- end -}}
+{{- return $sorted -}}

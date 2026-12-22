@@ -1,0 +1,25 @@
+{{- /* A picture in a page, from Markdown or the figure shortcode. A file beside the
+page or in assets/ is resized. Any other address is used as it is. Prints nothing,
+with a warning, when there's no picture to show.
+
+  partial "page-picture.html" (dict "page" . "src" "kitchen.jpg" "alt" "…" "title" "") */ -}}
+{{- $src := .src -}}
+{{- $page := .page -}}
+{{- $where := partial "file-name.html" $page -}}
+{{- $away := gt (len (findRE `(?i)^([a-z][a-z0-9+.-]*:|//)` $src 1)) 0 -}}
+{{- $file := false }}{{ if not $away }}{{ $file = partial "file.html" (dict "page" $page "address" $src) }}{{ end -}}
+{{- if $file -}}
+  {{- if in (slice "photo" "svg") (partial "file-kind.html" $file) -}}
+    {{- with try (partial "picture.html" (dict "image" $file "alt" .alt "title" .title)) -}}
+      {{- if .Err }}{{ partial "left-out.html" (dict "page" $page "file" $file "so" "the picture is left out") }}{{ else }}{{ .Value }}{{ end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- partial "left-out.html" (dict "page" $page "file" $file "so" "the picture is left out") -}}
+  {{- end -}}
+{{- else if or $away (hasPrefix $src "/") -}}
+  {{- partial "printed-as-is.html" (dict "page" $page "address" (partial "href.html" $src)) -}}
+  <img src="{{ partial "href.html" $src }}" alt="{{ .alt }}"{{ with .title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async">
+{{- else -}}
+  {{- warnf "Blueplate: %s: there's no picture %q beside the page or in assets/. It's left out." $where $src -}}
+{{- end -}}
+{{- /**/ -}}

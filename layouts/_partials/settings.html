@@ -1,0 +1,174 @@
+{{- /* The settings from hugo.toml, checked once for the whole site. Every other
+template reads them from here, where a list that was left out is empty and a text
+that was left out is "".
+
+A setting the site can do without, and one that's only incomplete, gives a warning
+and leaves its part of the page out. A mistake that would publish wrong hours, days
+closed, marks or prices stops the build.
+
+  $settings := partialCached "settings.html" . */ -}}
+{{- $p := site.Params -}}
+{{- $in := "Blueplate: in hugo.toml, " -}}
+{{- $text := dict -}}
+{{- range slice "tagline" "description" "place" "intro" "addressLine" "directions" "mapUrl" "phone" "phoneShown" "timeZone" "hoursSummary" "menuNote" "priceRange" "order" "reserve" "giftCards" -}}
+  {{- $text = merge $text (dict . (partial "text.html" (index $p .))) -}}
+{{- end -}}
+
+{{- /* Groups of settings, such as [params.address] */ -}}
+{{- $group := dict -}}
+{{- range $name, $parts := dict "address" (slice "street" "locality" "region" "postalCode" "country") "currency" (slice "code" "symbol") "specials" (slice "title" "week") "groups" (slice "title" "message") "defaultImage" (slice "src" "alt") -}}
+  {{- $given := index $p $name -}}
+  {{- $read := dict -}}
+  {{- if not (reflect.IsMap $given) }}{{ $given = dict }}{{ end -}}
+  {{- range $parts }}{{ $read = merge $read (dict . (partial "text.html" (index $given .))) }}{{ end -}}
+  {{- $group = merge $group (dict $name $read) -}}
+{{- end -}}
+{{- /* Kept as it's written: in "CHF ", the space goes between the symbol and the number. */ -}}
+{{- if reflect.IsMap $p.currency }}{{ with $p.currency.symbol }}{{ if eq (printf "%T" .) "string" }}{{ $group = merge $group (dict "currency" (merge $group.currency (dict "symbol" .))) }}{{ end }}{{ end }}{{ end -}}
+{{- $author := $p.author }}{{ if reflect.IsMap $author }}{{ $author = $author.name }}{{ end -}}
+
+{{- /* What a restaurant's site needs, and what to write there */ -}}
+{{- $hoursGiven := isset $p "hours" -}}
+{{- $symbolGiven := false }}{{ if reflect.IsMap $p.currency }}{{ $symbolGiven = isset $p.currency "symbol" }}{{ end -}}
+{{- range slice
+  (slice "title" site.Title "Give the restaurant’s name.")
+  (slice "baseURL" (urls.Parse (absURL "")).Host "Give the site’s address, such as https://example.com/.")
+  (slice "copyright" site.Copyright "Give the first words of the footer, at the top of the file.")
+  (slice "params.description" $text.description "Give a sentence or two for search engines.")
+  (slice "params.address.street" $group.address.street "Give the street and number.")
+  (slice "params.address.locality" $group.address.locality "Give the town.")
+  (slice "params.address.country" $group.address.country "Give the country’s code, such as \"US\".")
+  (slice "params.timeZone" $text.timeZone "Give a name such as \"America/New_York\".")
+  (slice "params.hours" $hoursGiven "Give the week on one line, such as \"Mon-Fri 9:00-17:00\".")
+  (slice "params.currency.code" $group.currency.code "Give the three-letter code, such as \"USD\".")
+  (slice "params.currency.symbol" $symbolGiven "Give the symbol to print, such as \"$\".")
+  (slice "params.specials.title" $group.specials.title "Give the name of your daily specials.")
+  (slice "params.specials.week" $group.specials.week "Give the words above the day buttons.")
+  (slice "params.defaultImage.src" $group.defaultImage.src "Give the picture’s address, such as \"/og-default.png\".")
+  (slice "params.defaultImage.alt" $group.defaultImage.alt "Describe the picture.")
+-}}
+  {{- if not (index . 1) }}{{ warnf "%s%s: this setting is missing. %s" $in (index . 0) (index . 2) }}{{ end -}}
+{{- end -}}
+{{- if and $p.groups (or (not $group.groups.title) (not $group.groups.message)) -}}
+  {{- warnf "%sparams.groups: %q is missing. That part of the page is left out." $in (cond (eq $group.groups.title "") "title" "message") -}}
+{{- end -}}
+{{- $specials := dict "title" ($group.specials.title | default "Specials") "week" ($group.specials.week | default "This week’s specials") -}}
+
+{{- /* Hours and closures */ -}}
+{{- $hours := partial "hours/parse.html" (partial "text.html" $p.hours) -}}
+{{- with $hours.error }}{{ errorf "%sparams.hours: %s" $in . }}{{ end -}}
+{{- $clock := 12 -}}
+{{- $clockText := partial "text.html" $p.clock -}}
+{{- if in (slice "12" "24") $clockText -}}
+  {{- $clock = int $clockText -}}
+{{- else -}}
+  {{- warnf "%sparams.clock: use 12 for \"3 pm\" or 24 for \"15:00\". Times are printed as \"3 pm\" for now." $in -}}
+{{- end -}}
+{{- with $text.timeZone -}}
+  {{- $zone := . -}}
+  {{- with try (time.AsTime "2026-01-01" $zone) -}}
+    {{- if or .Err (eq (lower $zone) "local") }}{{ warnf "%sparams.timeZone: %q isn't a time zone. Use a name such as America/New_York or Europe/London. Without it, the home page can't say if you're open." $in $zone }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $closures := slice -}}
+{{- $given := $p.closures -}}
+{{- if reflect.IsMap $given }}{{ $given = slice $given }}{{ end -}}
+{{- if not (reflect.IsSlice $given) -}}
+  {{- if $given }}{{ errorf "%sparams.closures: write each one as [[params.closures]] with a \"from\" date." $in }}{{ end -}}
+  {{- $given = slice -}}
+{{- end -}}
+{{- range $i, $closure := $given -}}
+  {{- $dates := dict }}{{ $bad := "" -}}
+  {{- $closure = cond (reflect.IsMap $closure) $closure dict -}}
+  {{- range slice "from" "to" -}}
+    {{- $written := partial "text.html" (index $closure .) -}}
+    {{- $day := partial "day.html" (index $closure .) -}}
+    {{- if and $written (not $day) }}{{ $bad = $bad | default (printf "%q isn't a date. Write it as 2026-12-24." $written) }}{{ end -}}
+    {{- $dates = merge $dates (dict . $day) -}}
+  {{- end -}}
+  {{- if and (not $dates.from) (not $bad) }}{{ $bad = printf "\"from\" is missing from number %d." (add $i 1) }}{{ end -}}
+  {{- $last := $dates.to | default $dates.from -}}
+  {{- if and (not $bad) (lt $last $dates.from) }}{{ $bad = printf "\"to\" (%s) comes before \"from\" (%s)." $last $dates.from }}{{ end -}}
+  {{- with $bad -}}
+    {{- errorf "%sparams.closures: %s" $in . -}}
+  {{- else -}}
+    {{- $closures = $closures | append (dict "from" $dates.from "to" $dates.to "last" $last "note" (partial "text.html" $closure.note)) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Phone */ -}}
+{{- $phone := $text.phone -}}
+{{- if and $phone (not (findRE `[0-9]` $phone)) -}}
+  {{- warnf "%sparams.phone: %q has no number in it, so there are no phone links. Leave the setting out if there's no phone." $in $phone -}}
+  {{- $phone = "" -}}
+{{- end -}}
+
+{{- /* Prices */ -}}
+{{- $decimals := "" }}{{ if reflect.IsMap $p.currency }}{{ $decimals = partial "text.html" $p.currency.decimals }}{{ end -}}
+{{- $currency := merge $group.currency (dict "decimals" 2 "set" false) -}}
+{{- if findRE `^[0-4]$` $decimals -}}
+  {{- $currency = merge $currency (dict "decimals" (int $decimals) "set" true) -}}
+{{- else if $decimals -}}
+  {{- errorf "%sparams.currency.decimals: use a whole number, such as 2 for dollars or 0 for yen." $in -}}
+{{- end -}}
+{{- $dish := partial "read-plate.html" (dict "plate" $p.dish "where" "in hugo.toml, params.dish" "currency" $currency) -}}
+
+{{- /* Dietary marks */ -}}
+{{- $marks := slice }}{{ $codes := slice -}}
+{{- $given = $p.marks -}}
+{{- if reflect.IsMap $given }}{{ $given = slice $given }}{{ end -}}
+{{- if not (reflect.IsSlice $given) -}}
+  {{- if $given }}{{ errorf "%sparams.marks: write each one as [[params.marks]] with a code and a label." $in }}{{ end -}}
+  {{- $given = slice -}}
+{{- end -}}
+{{- range $i, $mark := $given -}}
+  {{- $mark = cond (reflect.IsMap $mark) $mark dict -}}
+  {{- $code := partial "text.html" $mark.code }}{{ $label := partial "text.html" $mark.label -}}
+  {{- if not (and $code $label) -}}
+    {{- errorf "%sparams.marks: %q is missing from number %d." $in (cond (eq $code "") "code" "label") (add $i 1) -}}
+    {{- with $code }}{{ $codes = $codes | append . }}{{ end -}}
+  {{- else if in $codes $code -}}
+    {{- errorf "%sparams.marks: %q is listed twice." $in $code -}}
+  {{- else -}}
+    {{- $codes = $codes | append $code -}}
+    {{- $marks = $marks | append (dict "code" $code "label" $label "diet" (partial "text.html" $mark.diet)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $cuisine := slice -}}
+{{- range cond (reflect.IsSlice $p.cuisine) $p.cuisine (slice $p.cuisine) }}{{ with partial "text.html" . }}{{ $cuisine = $cuisine | append . }}{{ end }}{{ end -}}
+
+{{- $where := slice -}}
+{{- range slice $group.address.street $group.address.locality }}{{ with . }}{{ $where = $where | append . }}{{ end }}{{ end -}}
+{{- $where = delimit $where ", " -}}
+{{- return merge $text (dict
+  "title" site.Title
+  "copyright" (partial "text.html" site.Copyright)
+  "author" (partial "text.html" $author | default site.Title)
+  "locale" (partialCached "locale.html" .)
+  "place" ($text.place | default $where)
+  "address" $group.address
+  "addressLine" ($text.addressLine | default $where)
+  "mapUrl" (partial "href.html" $text.mapUrl)
+  "phone" $phone
+  "phoneShown" ($text.phoneShown | default $phone)
+  "tel" (cond (eq $phone "") "" (partial "tel.html" $phone))
+  "week" $hours.week
+  "hoursGiven" $hoursGiven
+  "clock" $clock
+  "closures" $closures
+  "currency" $currency
+  "marks" $marks
+  "codes" $codes
+  "specials" $specials
+  "dish" $dish
+  "cuisine" $cuisine
+  "groups" (cond (and (ne $group.groups.title "") (ne $group.groups.message "")) $group.groups false)
+  "order" (partial "href.html" $text.order)
+  "reserve" (partial "href.html" $text.reserve)
+  "giftCards" (partial "href.html" $text.giftCards)
+  "nav" (partial "links.html" (dict "setting" "nav" "menu" "main"))
+  "footer" (partial "links.html" (dict "setting" "footer" "menu" "footer"))
+  "social" (partial "links.html" (dict "setting" "social"))
+  "defaultImage" $group.defaultImage
+  "credit" (ne (lower (partial "text.html" $p.credit)) "false")
+) -}}

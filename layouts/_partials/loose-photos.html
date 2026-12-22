@@ -1,0 +1,17 @@
+{{- /* The files in a page's folder that could be photos, by their names: what Hugo
+publishes beside the page. A page's own folder (index.md) has its subfolders' too.
+
+  partial "loose-photos.html" (dict "folder" "content/party" "deep" true) */ -}}
+{{- $out := slice -}}
+{{- $folder := .folder }}{{ $deep := .deep -}}
+{{- with try (os.ReadDir $folder) -}}
+  {{- range .Value -}}
+    {{- $name := .Name -}}
+    {{- if .IsDir -}}
+      {{- if $deep }}{{ range partial "loose-photos.html" (dict "folder" (path.Join $folder $name) "deep" true) }}{{ $out = $out | append (path.Join $name .) }}{{ end }}{{ end -}}
+    {{- else if eq (partial "name-kind.html" $name) "" -}}
+      {{- $out = $out | append $name -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

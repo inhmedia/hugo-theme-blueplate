@@ -1,0 +1,27 @@
+{{- /* A file beside a page or in assets/, or false when there's none. "address" is
+written from the page's folder, or from assets/ when it starts with a slash.
+
+  partial "file.html" (dict "page" . "address" "kitchen.jpg") */ -}}
+{{- $page := .page -}}
+{{- $address := partial "unescape.html" .address -}}
+{{- $out := false -}}
+{{- if not (hasPrefix $address "/") -}}
+  {{- $name := path.Clean $address -}}
+  {{- with $page.Resources.Get $name }}{{ $out = . }}{{ end -}}
+  {{- if and (not $out) $page.File -}}
+    {{- /* Hugo keeps the files beside about.md with the folder's own page. */ -}}
+    {{- $whole := path.Join "/" (replace $page.File.Dir "\\" "/") $name -}}
+    {{- range $page.Ancestors -}}
+      {{- if not $out }}{{ with .Resources.Get (strings.TrimPrefix "/" (strings.TrimPrefix .Path $whole)) }}{{ $out = . }}{{ end }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $out) $address -}}
+  {{- with resources.Get $address -}}
+    {{- /* Hugo returns a folder of assets/ too, as a file it can't read. */ -}}
+    {{- $folder := false -}}
+    {{- if eq .MediaType.Type "application/octet-stream" }}{{ with try .Content }}{{ if .Err }}{{ $folder = true }}{{ end }}{{ end }}{{ end -}}
+    {{- if not $folder }}{{ $out = . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

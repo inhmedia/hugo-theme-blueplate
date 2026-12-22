@@ -1,0 +1,5 @@
+{{- partial "checks-once.html" (dict "page" . "for" "robots") -}}
+User-agent: *
+Allow: /
+
+Sitemap: {{ "sitemap.xml" | absURL }}

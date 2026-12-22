@@ -1,0 +1,25 @@
+{{- /* The days with openings, for the line that shows before the script has run.
+True on any day.
+
+  partial "hours-summary.html" $settings.week */ -}}
+{{- $names := slice "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" -}}
+{{- $open := slice }}{{ $starts := slice -}}
+{{- $week := . -}}
+{{- range $day, $ranges := $week -}}
+  {{- if $ranges -}}
+    {{- $open = $open | append (index $names $day) -}}
+    {{- if not (index $week (mod (add $day 6) 7)) }}{{ $starts = $starts | append $day }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $n := len $open -}}
+{{- $out := "Closed" -}}
+{{- if eq $n 7 -}}
+  {{- $out = "Open every day" -}}
+{{- else if and (gt $n 2) (eq (len $starts) 1) -}}
+  {{- /* Days in a row are a span, even over the weekend: Friday to Monday. */ -}}
+  {{- $first := index $starts 0 -}}
+  {{- $out = printf "Open %s to %s" (index $names $first) (index $names (mod (sub (add $first $n) 1) 7)) -}}
+{{- else if $n -}}
+  {{- $out = printf "Open %s" (partial "list.html" $open) -}}
+{{- end -}}
+{{- return $out -}}

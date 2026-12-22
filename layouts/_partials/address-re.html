@@ -1,0 +1,11 @@
+{{- /* A pattern that finds any of these addresses, from address-forms.html, where a page
+uses an address: in a tag's attribute, in CSS's url(), in a srcset, or as the text of a
+tag. It may start with the site's address or its folder, as .Permalink and .RelPermalink
+write it. Text that only mentions the address doesn't count.
+
+  partial "address-re.html" (partial "address-forms.html" $file) */ -}}
+{{- $escape := `([\\.+*?()|\[\]{}^$])` -}}
+{{- $forms := slice }}{{ range . }}{{ $forms = $forms | append (replaceRE $escape `\$1` .) }}{{ end -}}
+{{- $folders := slice }}{{ range uniq (slice (relLangURL "") (relURL "")) }}{{ with strings.TrimSuffix "/" . }}{{ $folders = $folders | append (replaceRE $escape `\$1` .) }}{{ end }}{{ end -}}
+{{- $folder := "" }}{{ with $folders }}{{ $folder = printf "(?:%s)?" (delimit . "|") }}{{ end -}}
+{{- return (printf `(?i)(?:^|["'=(>]|,\s*)(?:(?:https?:)?//[^/\s"'<>]+)?%s(?:%s)(?:["'\s,?#)<>]|$)` $folder (delimit $forms "|")) -}}

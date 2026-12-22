@@ -1,0 +1,9 @@
+{{- /* A photo cropped to 1200 by 630 for shared links, or to the same shape when it's
+smaller. Returns `url`, `width` and `height`. Fails at a photo Hugo can't read, so
+call it with "try". */ -}}
+{{- $img := partial "compat/upright.html" . -}}
+{{- $scale := math.Min 1.0 (div (float $img.Width) 1200.0) (div (float $img.Height) 630.0) -}}
+{{- $width := int (math.Max 1 (math.Round (mul 1200.0 $scale))) -}}
+{{- $height := int (math.Max 1 (math.Round (mul 630.0 $scale))) -}}
+{{- $cut := $img.Fill (printf "%dx%d Center jpg q82" $width $height) -}}
+{{- return dict "url" $cut.Permalink "width" $width "height" $height -}}

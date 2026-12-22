@@ -1,0 +1,14 @@
+{{- /* The way to a page from the home page, for search engines: a list of `name` and `url`. */ -}}
+{{- $out := slice -}}
+{{- if not (or .IsHome (eq .Kind "404")) -}}
+  {{- $settings := partialCached "settings.html" . -}}
+  {{- $out = $out | append (dict "name" $settings.title "url" (absLangURL "")) -}}
+  {{- range .Ancestors.Reverse -}}
+    {{- /* A folder can be set not to have a page of its own. */ -}}
+    {{- if and (not .IsHome) .Permalink }}{{ $out = $out | append (dict "name" (partial "page-title.html" .) "url" .Permalink) }}{{ end -}}
+  {{- end -}}
+  {{- $name := partial "page-title.html" . -}}
+  {{- if eq .Path "/menu" }}{{ $name = partial "text.html" .Params.heading | default $name }}{{ end -}}
+  {{- $out = $out | append (dict "name" $name "url" .Permalink) -}}
+{{- end -}}
+{{- return $out -}}

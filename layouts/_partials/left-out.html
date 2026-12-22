@@ -1,0 +1,11 @@
+{{- /* Says why a file can't be used, and what the page does without it.
+
+  partial "left-out.html" (dict "page" . "file" $file "setting" "image" "so" "the site's picture is used") */ -}}
+{{- $name := partial "own-name.html" .file -}}
+{{- $why := printf "Hugo can't resize %q, so %s. Save it as a JPEG or PNG." $name .so -}}
+{{- if not $name -}}
+  {{- $why = printf "Hugo can't use a file with %% in its name, so %s. Give %q another name." .so (path.Base .file.Name) -}}
+{{- else if eq (partial "file-kind.html" .file) "photo" -}}
+  {{- $why = printf "Hugo can't read %q, so %s. It may be damaged, or another kind of photo. Save it as a JPEG." $name .so -}}
+{{- end -}}
+{{- warnf "Blueplate: %s: %s%s" (partial "file-name.html" .page) (cond (isset . "setting") (printf "%s: " .setting) "") $why -}}

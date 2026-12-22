@@ -1,0 +1,14 @@
+{{- /* A phone link. An extension at the end ("ext. 12") is kept as one.
+
+  partial "tel.html" "+44 (0)20 7946 0123 ext. 12" */ -}}
+{{- $m := index (findRESubmatch `(?i)^(.*?)(?:\s*(?:ext\.?|x)\s*(\d+))?$` .) 0 -}}
+{{- $main := index $m 1 -}}
+{{- $plus := "" -}}
+{{- if hasPrefix $main "+" -}}
+  {{- $plus = "+" -}}
+  {{- /* The (0) in "+44 (0)20" is only for calls inside the country. */ -}}
+  {{- $main = strings.Replace $main "(0)" "" 1 -}}
+{{- end -}}
+{{- $out := printf "tel:%s%s" $plus (replaceRE `[^0-9]` "" $main) -}}
+{{- with index $m 2 }}{{ $out = printf "%s;ext=%s" $out . }}{{ end -}}
+{{- return ($out | safeURL) -}}

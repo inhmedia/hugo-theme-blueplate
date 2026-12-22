@@ -1,0 +1,6 @@
+{{- /* Stops the build at a price the currency can't print, rather than rounding it. */ -}}
+{{- if .currency.set -}}
+  {{- errorf "Blueplate: %s: %q costs %s, but params.currency.decimals in hugo.toml is %d. Change one of them." .where .name .amount .currency.decimals -}}
+{{- else -}}
+  {{- errorf "Blueplate: %s: %q costs %s, but prices have 2 decimals. Change the price." .where .name .amount -}}
+{{- end -}}

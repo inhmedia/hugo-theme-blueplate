@@ -1,0 +1,25 @@
+{{- /* The line at the top of every page, and the links. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $parts := partialCached "parts.html" . -}}
+{{- $home := cond .IsHome "" (relURL "") -}}
+{{- $links := slice (dict "label" "Menu" "href" (partial "menu-url.html" .)) -}}
+{{- if $parts.hours }}{{ $links = $links | append (dict "label" "Hours" "href" (printf "%s#hours" $home)) }}{{ end -}}
+{{- if $parts.find }}{{ $links = $links | append (dict "label" "Find us" "href" (printf "%s#find" $home)) }}{{ end -}}
+{{- with $parts.groups }}{{ $links = $links | append (dict "label" .title "href" (printf "%s#groups" $home)) }}{{ end -}}
+{{- range $settings.nav }}{{ $links = $links | append . }}{{ end -}}
+<header class="top wrap">
+  <div class="top__place">
+    {{- if not .IsHome }}
+    <a class="top__name" href="{{ relURL "" }}">{{ $settings.title }}</a>
+    {{- end }}
+    {{- with $settings.place }}
+    <span>{{ . }}</span>
+    {{- end }}
+  </div>
+  <nav aria-label="Main">
+    {{- range $links }}
+    <a href="{{ .href }}"{{ if eq (string .href) $.RelPermalink }} aria-current="page"{{ end }}>{{ .label }}</a>
+    {{- end }}
+  </nav>
+</header>
+{{- /**/ -}}

@@ -1,0 +1,41 @@
+{{- /* Where a link in a page goes: another page (allergens.md), a file beside this
+one (catering.pdf), which is published with it, or any address. A linked photo is
+published as a smaller copy. Returns "" for a link that can't be made, with a warning.
+
+  partial "page-link.html" (dict "page" . "address" "allergens.md#friday-supper") */ -}}
+{{- $page := .page -}}
+{{- $address := .address -}}
+{{- $where := partial "file-name.html" $page -}}
+{{- $name := index (split (index (split $address "#") 0) "?") 0 -}}
+{{- $out := "" -}}
+{{- if or (not $name) (findRE `^([a-zA-Z][a-zA-Z0-9+.-]*:|//)` $address 1) -}}
+  {{- $out = partial "href.html" $address -}}
+  {{- partial "printed-as-is.html" (dict "page" $page "address" (string $out)) -}}
+{{- else if findRE `(?i)\.(md|markdown)$` $name 1 -}}
+  {{- with $page.GetPage (partial "unescape.html" $name) -}}
+    {{- $out = printf "%s%s" .RelPermalink (strings.TrimPrefix $name $address) -}}
+  {{- else -}}
+    {{- warnf "Blueplate: %s: there's no page %q to link to. The words are printed without the link." $where $name -}}
+  {{- end -}}
+{{- else -}}
+  {{- /* "/", "../" and "/menus/" are folders, not files. */ -}}
+  {{- $file := false -}}
+  {{- if not (or (hasSuffix $name "/") (in (slice "." "..") (path.Base $name))) }}{{ $file = partial "file.html" (dict "page" $page "address" $name) }}{{ end -}}
+  {{- with $file -}}
+    {{- $kind := partial "file-kind.html" . -}}
+    {{- if eq $kind "photo" -}}
+      {{- with try (partial "small-copy.html" .) -}}
+        {{- if .Err }}{{ partial "left-out.html" (dict "page" $page "file" $file "so" "the link to it is left out") }}{{ else }}{{ $out = .Value }}{{ end -}}
+      {{- end -}}
+    {{- else if $kind -}}
+      {{- $out = .RelPermalink -}}
+    {{- else -}}
+      {{- $own := partial "own-name.html" . | default (path.Base .Name) -}}
+      {{- warnf "Blueplate: %s: the link to %q is left out. The file could be a photo with the place it was taken in it. Save a photo as a JPEG. Put any other file in static/ and link to it as %q." $where $own (printf "/%s" $own) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $out = cond (hasPrefix $address "/") (partial "href.html" $address) $address -}}
+    {{- partial "printed-as-is.html" (dict "page" $page "address" (string $out)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

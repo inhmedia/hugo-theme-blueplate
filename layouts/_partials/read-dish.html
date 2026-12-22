@@ -1,0 +1,43 @@
+{{- /* One dish from a menu, checked, or false when it has no name or price.
+
+  partial "read-dish.html" (dict "dish" $dish "number" 1 "where" "assets/menus/lunch.yaml, Soup" "settings" $settings) */ -}}
+{{- $dish := .dish -}}
+{{- $settings := .settings -}}
+{{- $name := "" }}{{ if reflect.IsMap $dish }}{{ $name = partial "text.html" $dish.name }}{{ end -}}
+{{- $where := printf "%s, %s" .where (cond (eq $name "") (printf "dish %d" .number) $name) -}}
+{{- $out := false -}}
+{{- if not $name -}}
+  {{- warnf "Blueplate: %s: needs a name. The dish is left out." $where -}}
+{{- else -}}
+  {{- partial "keys.html" (dict "of" $dish "allowed" (slice "name" "price" "description" "marks" "soldOut") "where" $where) -}}
+  {{- $cost := partial "text.html" $dish.price -}}
+  {{- if or (not $cost) (reflect.IsSlice $dish.price) (in (slice "true" "false") $cost) (findRE `^-\s*[0-9.]+$` $cost) -}}
+    {{- warnf "Blueplate: %s: needs a price: a number, \"Market price\", or \"Cup 4.00, Bowl 6.50\". The dish is left out." $where -}}
+  {{- else -}}
+    {{- $read := partial "price.html" (dict "price" $cost "currency" $settings.currency) -}}
+    {{- with $read.tooFine }}{{ partial "too-fine.html" (dict "where" $.where "name" $name "amount" . "currency" $settings.currency) }}{{ end -}}
+
+    {{- $marks := slice -}}
+    {{- range cond (reflect.IsSlice $dish.marks) $dish.marks (slice $dish.marks) -}}
+      {{- $code := partial "text.html" . -}}
+      {{- if and (eq (printf "%T" .) "bool") (not (in $settings.codes $code)) -}}
+        {{- /* Hugo before 0.152 reads N, Y, no and yes without quotes as true or false. */ -}}
+        {{- $spelled := cond . `(?i)^(y|yes|on|true)$` `(?i)^(n|no|off|false)$` -}}
+        {{- range $settings.codes }}{{ if findRE $spelled . }}{{ $code = . }}{{ end }}{{ end -}}
+      {{- end -}}
+      {{- if in $settings.codes $code -}}
+        {{- $marks = $marks | append $code -}}
+      {{- else if $code -}}
+        {{- errorf "Blueplate: %s: marks: %q isn't one of the marks in hugo.toml (%s)." $where $code (delimit $settings.codes ", " | default "none are set") -}}
+      {{- end -}}
+    {{- end -}}
+
+    {{- $soldOut := partial "text.html" $dish.soldOut -}}
+    {{- $gone := lower $soldOut -}}
+    {{- if not (in (slice "" "true" "false" "yes" "no") $gone) -}}
+      {{- errorf "Blueplate: %s: soldOut: has to be true or false, not %q." $where $soldOut -}}
+    {{- end -}}
+    {{- $out = dict "name" $name "description" (partial "text.html" $dish.description) "marks" $marks "soldOut" (in (slice "true" "yes") $gone) "prices" $read.prices -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

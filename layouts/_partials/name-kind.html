@@ -1,0 +1,17 @@
+{{- /* What a file is, by the ending of its name: "content" for a page, "svg", "file"
+for a document, sound or video, which can be published as it is, "hidden" for a name
+that starts with a dot, which Hugo leaves alone, and "" for anything else, which could
+be a photo.
+
+  partial "name-kind.html" "menu.pdf" */ -}}
+{{- $out := "" -}}
+{{- if hasPrefix . "." -}}
+  {{- $out = "hidden" -}}
+{{- else if findRE `(?i)\.(md|mdown|markdown|html?|adoc|asciidoc|ad|org|pandoc|pdc|rst)$` . 1 -}}
+  {{- $out = "content" -}}
+{{- else if findRE `(?i)\.svg$` . 1 -}}
+  {{- $out = "svg" -}}
+{{- else if findRE `(?i)\.(pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|txt|epub|ics|vcf|json|xml|mp3|m4a|aac|og[ag]|opus|wav|flac|mp4|m4v|mov|webm|ogv|vtt|srt)$` . 1 -}}
+  {{- $out = "file" -}}
+{{- end -}}
+{{- return $out -}}

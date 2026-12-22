@@ -1,0 +1,20 @@
+{{- /* Where a file of assets/ is: its path in the folder it comes from, by the folders
+mounted into assets/. `name` is its name in assets/, as resources.Get gives it.
+
+  partial "asset-file.html" (dict "name" "/drawings/map.svg" "folders" (partialCached "site-folders.html" "site").assetFolders) */ -}}
+{{- $name := strings.TrimPrefix "/" .name -}}
+{{- $here := "" }}{{ $away := "" -}}
+{{- range .folders -}}
+  {{- $rest := "" }}{{ $in := false -}}
+  {{- if not .at }}{{ $rest = $name }}{{ $in = true }}{{ else if eq $name .at }}{{ $in = true }}{{ else if hasPrefix $name (printf "%s/" .at) }}{{ $rest = strings.TrimPrefix (printf "%s/" .at) $name }}{{ $in = true }}{{ end -}}
+  {{- if $in -}}
+    {{- $file := path.Join .folder $rest -}}
+    {{- /* Templates can't look outside the site's folder, so a file from there is named when none is found in it. */ -}}
+    {{- if or (hasPrefix .folder "/") (eq .folder "..") (hasPrefix .folder "../") -}}
+      {{- if not $away }}{{ $away = $file }}{{ end -}}
+    {{- else if and (not $here) (fileExists $file) -}}
+      {{- $here = $file -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (or $here $away (path.Join "assets" $name)) -}}

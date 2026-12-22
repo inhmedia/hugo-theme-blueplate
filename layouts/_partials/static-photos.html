@@ -1,0 +1,70 @@
+{{- /* Stops the build for a picture in a folder that Hugo publishes as it is, such as
+static/, when it has camera or location data in it or metadata the theme can't read.
+Every file is read except those whose ending says they can't be a picture, and it's a
+picture when its name ends like one or its first bytes start like one, whatever else
+its name says: a photo program's copy such as IMG_1.jpg_original, a camera's .THM or
+.MPO, a name that starts with a dot or has no ending. A sidecar (.xmp) is read as the
+XMP of a photo. A drawing (.svg) is read for the same data and for pictures inside it.
+Folders and folders linked into it are walked whatever their names. For assets/, a copy
+of a picture with such data in the folder Hugo builds into was left there by an earlier
+build; asset-drawings.html reads the drawings there. `root` is the folder the walk starts in, and `at` where `folder` is on
+the site.
+
+  partial "static-photos.html" (dict "folder" "static" "root" "static" "at" "" "kind" "static") */ -}}
+{{- $folder := .folder }}{{ $root := .root }}{{ $base := .at }}{{ $kind := .kind -}}
+{{- $folders := partialCached "site-folders.html" "site" -}}
+{{- $entries := slice }}{{ with try (os.ReadDir $folder) }}{{ with .Value }}{{ $entries = . }}{{ end }}{{ end -}}
+{{- range $entries -}}
+  {{- $file := path.Join $folder .Name -}}
+  {{- $at := strings.TrimPrefix "/" (path.Join $base .Name) -}}
+  {{- $walk := .IsDir -}}
+  {{- $picture := findRE `(?i)\.(jpe?g|jpe|jif|jfif|png|apng|webp|gif|bmp|ico|tiff?|heic|heif|avif|jxl)$` .Name 1 -}}
+  {{- $sidecar := findRE `(?i)\.xmp$` .Name 1 -}}
+  {{- $drawing := findRE `(?i)\.svgz?$` .Name 1 -}}
+  {{- /* A camera's raw files always say which camera took them. */ -}}
+  {{- $raw := findRE `(?i)\.(3fr|ari|arw|bay|cr2|cr3|crw|dcr|dng|erf|fff|gpr|hif|iiq|k25|kdc|mef|mos|mrw|nef|nrw|orf|pef|ptx|raf|raw|rw2|rwl|sr2|srf|srw|x3f)$` .Name 1 -}}
+  {{- /* Endings that can't be a picture's, so large documents, sound and video aren't read. */ -}}
+  {{- $never := or (in (slice "content" "file") (partial "name-kind.html" (strings.TrimLeft "." .Name))) (findRE `(?i)\.(css|s[ac]ss|[cm]?js|ts|map|woff2?|ttf|otf|eot|wasm|webmanifest|ya?ml|toml|zip|gz|tgz|tar|7z|rar|xz|bz2|zst|br|dmg|iso|avi|mkv|wmv|3gp|mpe?g|m2ts|mts|aiff?|wma|midi?)$` .Name 1) -}}
+  {{- if and (not $walk) (not $raw) -}}
+    {{- with try (os.ReadDir $file) }}{{ if not .Err }}{{ $walk = true }}{{ end }}{{ end -}}
+  {{- end -}}
+  {{- if $walk -}}
+    {{- partial "static-photos.html" (dict "folder" $file "root" $root "at" $at "kind" $kind) -}}
+  {{- else if $raw -}}
+    {{- $why := "is a raw file from a camera, which says which camera took it" -}}
+    {{- if eq $kind "static" -}}
+      {{- errorf "Blueplate: %s %s, and everything in %s/ is published as it is. Save it as a JPEG without that data, or as a JPEG in %s/: pages and settings that name the JPEG then get a copy without it. Then delete %s before you build again." $file $why $root $folders.assets $folders.into -}}
+    {{- else if and (fileExists (path.Join $folders.publish $at)) (not (partial "in-static.html" $at)) -}}
+      {{- errorf "Blueplate: %s %s, left by an earlier build. Delete the %s folder before you build again." (path.Join $folders.publish $at) $why $folders.publish -}}
+    {{- end -}}
+  {{- else if $drawing -}}
+    {{- if eq $kind "static" -}}
+      {{- $bytes := "" }}{{ with try (os.ReadFile $file) }}{{ if not .Err }}{{ $bytes = .Value }}{{ end }}{{ end -}}
+      {{- with and $bytes (partial "svg-data.html" (dict "text" $bytes)) -}}
+        {{- $say := partial "svg-why.html" . -}}
+        {{- errorf "Blueplate: %s %s, and everything in %s/ is published as it is. %s Then delete %s before you build again." $file $say.why $root $say.advice $folders.into -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if not $never -}}
+    {{- $from := $file }}{{ if ne $kind "static" }}{{ $from = path.Join $folders.publish $at }}{{ end -}}
+    {{- $bytes := "" -}}
+    {{- if or (eq $kind "static") (and (fileExists $from) (not (partial "in-static.html" $at))) -}}
+      {{- with try (os.ReadFile $from) }}{{ if not .Err }}{{ $bytes = .Value }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- if not (or $picture $sidecar (partial "picture-start.html" $bytes)) }}{{ $bytes = "" }}{{ end -}}
+    {{- with and $bytes (partial "camera-data.html" $bytes) -}}
+      {{- $why := "has camera or location data in it" -}}
+      {{- if eq . "packed" }}{{ $why = "has metadata in it that's packed or compressed, so the theme can't see whether it has camera or location data" }}{{ end -}}
+      {{- if eq $kind "static" -}}
+        {{- $advice := printf "Save it again without that data, or move it to %s/%s: pages and settings that name /%s then get a copy without it." $folders.assets $at $at -}}
+        {{- if not (findRE `(?i)\.(jpe?g|jpe|jif|jfif|png|gif|webp|bmp|tiff?)$` $at 1) }}{{ $advice = printf "Save it again without that data, or save it as a JPEG in %s/: pages and settings that name the JPEG then get a copy without it." $folders.assets }}{{ end -}}
+        {{- /* A sidecar, or a copy that a photo program keeps beside the photo. */ -}}
+        {{- if findRE `(?i)\.xmp$|\.(jpe?g|png|tiff?|webp|heic|heif|avif)[._~-][^/]*$` $at 1 }}{{ $advice = "Take it out, or save it again without that data." }}{{ end -}}
+        {{- if findRE `(?i)^(apple-touch-icon|favicon|android-chrome|mstile)[^/]*$` $at 1 }}{{ $advice = "Save it again without that data. Browsers ask for it by its name, so it has to stay where it is." }}{{ end -}}
+        {{- errorf "Blueplate: %s %s, and everything in %s/ is published as it is. %s Then delete %s before you build again." $file $why $root $advice $folders.into -}}
+      {{- else -}}
+        {{- errorf "Blueplate: %s %s, left by an earlier build. Delete the %s folder before you build again." $from $why $folders.publish -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

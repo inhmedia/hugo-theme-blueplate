@@ -1,0 +1,39 @@
+{{- /* Reads a price: a number (8.5), a word ("Market price"), or labelled prices
+separated by commas ("Cup 4.00, Bowl 6.50"). The currency's symbol may be there
+and isn't printed. If any part of a list has no number, the whole text is
+printed as it was written.
+
+Returns `prices`, a list with the `label`, `text` and `amount` of each, and
+`tooFine`, the first amount with more digits than the currency prints.
+
+  partial "price.html" (dict "price" 8.5 "currency" $settings.currency) */ -}}
+{{- $sign := strings.TrimSpace .currency.symbol -}}
+{{- $decimals := .currency.decimals -}}
+{{- $whole := partial "text.html" .price -}}
+{{- $parts := split $whole "," -}}
+{{- $prices := slice -}}
+{{- $tooFine := "" -}}
+{{- $readable := true -}}
+{{- range $parts -}}
+  {{- /* The symbol can be on either side of the number, with a space or without. */ -}}
+  {{- $words := split (strings.TrimSpace (replaceRE `[\s\p{Z}\x{FEFF}]+` " " .)) " " -}}
+  {{- $n := len $words -}}
+  {{- if and $sign (eq (index $words (sub $n 1)) $sign) }}{{ $n = sub $n 1 }}{{ end -}}
+  {{- $number := "" -}}
+  {{- if gt $n 0 }}{{ $n = sub $n 1 }}{{ $number = index $words $n }}{{ end -}}
+  {{- if and $sign (gt $n 0) }}{{ if eq (index $words (sub $n 1)) $sign }}{{ $n = sub $n 1 }}{{ end }}{{ end -}}
+  {{- if $sign -}}
+    {{- if hasPrefix $number $sign }}{{ $number = strings.TrimPrefix $sign $number }}{{ else }}{{ $number = strings.TrimSuffix $sign $number }}{{ end -}}
+  {{- end -}}
+  {{- $label := delimit (first $n $words) " " -}}
+  {{- if and (findRE `^[0-9]+(\.[0-9]+)?$` $number) (or $label (eq (len $parts) 1)) -}}
+    {{- $amount := float $number -}}
+    {{- $text := printf "%.*f" $decimals $amount -}}
+    {{- $prices = $prices | append (dict "label" $label "text" $text "amount" $amount) -}}
+    {{- if and (not $tooFine) (ne (float $text) $amount) }}{{ $tooFine = string $amount }}{{ end -}}
+  {{- else -}}
+    {{- $readable = false -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $readable }}{{ $prices = slice (dict "label" "" "text" $whole) }}{{ $tooFine = "" }}{{ end -}}
+{{- return dict "prices" $prices "tooFine" $tooFine -}}

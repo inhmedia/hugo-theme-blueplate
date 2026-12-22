@@ -1,0 +1,4 @@
+{{- /* A picture in Markdown. */ -}}
+{{- $html := partial "page-picture.html" (dict "page" .PageInner "src" .Destination "alt" .PlainText "title" .Title) -}}
+{{- partial "printed-original.html" (dict "page" .PageInner "address" .Destination "printed" $html "partial" "page-picture.html") -}}
+{{- $html -}}

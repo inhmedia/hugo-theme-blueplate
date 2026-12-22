@@ -1,0 +1,3 @@
+{{- /* The menus whose dishes are on a page: the first on the home page, all of them on /menu/. */ -}}
+{{- $menus := partialCached "menus.html" . -}}
+{{- return cond .IsHome (first 1 $menus) (cond (eq .Path "/menu") $menus slice) -}}

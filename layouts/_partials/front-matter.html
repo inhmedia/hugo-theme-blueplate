@@ -1,0 +1,31 @@
+{{- /* The front matter of a content file, read from the file itself: a map with the
+keys as they're written, empty when the file has none in YAML, TOML or JSON, and false
+when the file can't be read. .Params can't stand in for it: a setting under "params"
+replaces one of Hugo's own of the same name there.
+
+  partial "front-matter.html" "content/party/index.md" */ -}}
+{{- $out := false -}}
+{{- with try (os.ReadFile .) -}}
+  {{- if not .Err -}}
+    {{- $out = dict -}}
+    {{- $text := strings.TrimPrefix "\ufeff" .Value -}}
+    {{- $read := dict -}}
+    {{- with findRESubmatch `(?s)\A---[ \t]*\r?\n(.*?)\r?\n?---[ \t]*(?:\r?\n|\z)` $text 1 }}{{ $read = dict "format" "yaml" "text" (index . 0 1) }}{{ end -}}
+    {{- with findRESubmatch `(?s)\A\+\+\+[ \t]*\r?\n(.*?)\r?\n?\+\+\+[ \t]*(?:\r?\n|\z)` $text 1 }}{{ $read = dict "format" "toml" "text" (index . 0 1) }}{{ end -}}
+    {{- if $read -}}
+      {{- with (partial "read-settings.html" (dict "text" $read.text "format" $read.format)).value }}{{ $out = . }}{{ end -}}
+    {{- else if hasPrefix $text "{" -}}
+      {{- /* JSON ends at the first closing brace that makes it whole. */ -}}
+      {{- $lines := "" }}{{ $done := false -}}
+      {{- range split $text "\n" -}}
+        {{- if not $done -}}
+          {{- $lines = printf "%s%s\n" $lines . -}}
+          {{- if hasSuffix (strings.TrimSpace .) "}" -}}
+            {{- with (partial "read-settings.html" (dict "text" $lines "format" "json")).value }}{{ $out = . }}{{ $done = true }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

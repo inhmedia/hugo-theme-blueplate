@@ -1,0 +1,16 @@
+{{- /* An image the right way up. A phone stores a photo as its sensor saw it,
+with an EXIF note on how to turn it. Browsers follow the note, but Hugo's
+resized copies lose it. Hugo reads it with .Meta from 0.155.3 and .Exif before.
+
+  partial "compat/upright.html" $image */ -}}
+{{- $image := . -}}
+{{- if in (slice "jpeg" "tiff") .MediaType.SubType -}}
+  {{- $turn := 1 -}}
+  {{- if ge hugo.Version "0.155.3" -}}
+    {{- with .Meta }}{{ $turn = .Orientation }}{{ end -}}
+  {{- else -}}
+    {{- with .Exif }}{{ $turn = .Tags.Orientation | default 1 }}{{ end -}}
+  {{- end -}}
+  {{- if gt (int $turn) 1 }}{{ $image = .Filter images.AutoOrient (images.Process "q95") }}{{ end -}}
+{{- end -}}
+{{- return $image -}}

@@ -1,0 +1,13 @@
+{{- /* Every page except the 404 page, pages marked noindex and pages without a title. */ -}}
+{{- partial "checks-once.html" (dict "page" . "for" "sitemap") -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{{- range partialCached "pages.html" . }}
+  <url>
+    <loc>{{ .Permalink }}</loc>
+    {{- if not .Lastmod.IsZero }}
+    <lastmod>{{ .Lastmod.Format "2006-01-02" }}</lastmod>
+    {{- end }}
+  </url>
+{{- end }}
+</urlset>

@@ -1,0 +1,37 @@
+{{- /* The site's settings, read from its own files: the first there of the names Hugo
+looks for at the top of the site, and the files in config/_default/ and in the folder
+of the environment, such as config/production/. A file in those folders named after
+a setting, such as module.toml, holds that setting. Returns `all`, the settings, and
+for the cascade `file`, the file it's in, and `builds`, the build settings it gives
+pages. os.ReadDir lists the site's own files, where os.ReadFile also finds the theme's. */ -}}
+{{- $top := slice }}{{ with try (os.ReadDir ".") }}{{ with .Value }}{{ range . }}{{ $top = $top | append .Name }}{{ end }}{{ end }}{{ end -}}
+{{- $root := "" -}}
+{{- range slice "hugo.toml" "hugo.yaml" "hugo.yml" "hugo.json" "config.toml" "config.yaml" "config.yml" "config.json" }}{{ if and (not $root) (in $top .) }}{{ $root = . }}{{ end }}{{ end -}}
+{{- $files := slice -}}
+{{- range slice "_default" hugo.Environment -}}
+  {{- $folder := path.Join "config" . -}}
+  {{- with try (os.ReadDir $folder) }}{{ with .Value }}{{ range . }}{{ if and (not .IsDir) (findRE `(?i)\.(toml|ya?ml|json)$` .Name 1) }}{{ $files = $files | append (path.Join $folder .Name) }}{{ end }}{{ end }}{{ end }}{{ end -}}
+{{- end -}}
+{{- with $root }}{{ $files = $files | append . }}{{ end -}}
+{{- $out := dict "file" ($root | default "hugo.toml") "builds" slice -}}
+{{- $all := dict -}}
+{{- range $files -}}
+  {{- $file := . -}}
+  {{- $these := false }}{{ $why := "" -}}
+  {{- with try (os.ReadFile $file) -}}
+    {{- if .Err }}{{ $why = printf "%v" .Err }}{{ else -}}
+      {{- $read := partial "read-settings.html" (dict "text" .Value "format" (path.Ext $file)) -}}
+      {{- $these = $read.value }}{{ $why = $read.why -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if reflect.IsMap $these -}}
+    {{- $name := lower (strings.TrimSuffix (path.Ext $file) (path.Base $file)) -}}
+    {{- if not (in (slice "hugo" "config") $name) }}{{ $these = dict $name $these }}{{ end -}}
+    {{- $all = merge $all $these -}}
+    {{- with partial "cascade-builds.html" $these }}{{ $out = merge $out (dict "file" $file "builds" .) }}{{ end -}}
+  {{- else -}}
+    {{- /* Going on would leave the folders it may name unchecked. */ -}}
+    {{- errorf "Blueplate: the theme can't read the settings in %s (%s), so it can't check the folders they name for photos with camera or location data. Fix that file or take it out, then delete the folder Hugo builds into (public/ unless you changed it) before you build again." $file $why -}}
+  {{- end -}}
+{{- end -}}
+{{- return merge $out (dict "all" $all) -}}

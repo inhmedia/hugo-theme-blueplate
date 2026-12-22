@@ -1,0 +1,20 @@
+{{- /* What a file beside a page or in assets/ is, by its own ending. An owner can give
+it another .Name and .Title in the front matter, so those say nothing.
+
+  "photo"  Hugo can resize it. The file itself is never published.
+  "svg"    a drawing, used as it is
+  "file"   a document, sound or video, published as it is when a page links to it
+  ""       anything else, such as a HEIC. It could be a photo, so it's never published.
+
+  partial "file-kind.html" $file */ -}}
+{{- $out := "" -}}
+{{- if eq .ResourceType "image" -}}
+  {{- if eq .MediaType.SubType "svg" -}}
+    {{- $out = "svg" -}}
+  {{- else if in (slice "jpeg" "png" "webp" "gif" "bmp" "tiff") .MediaType.SubType -}}
+    {{- $out = "photo" -}}
+  {{- end -}}
+{{- else if eq (partial "name-kind.html" (partial "own-name.html" .)) "file" -}}
+  {{- $out = "file" -}}
+{{- end -}}
+{{- return $out -}}

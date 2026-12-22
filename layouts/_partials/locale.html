@@ -1,0 +1,8 @@
+{{- /* The site's language tag, such as en-US. "en" when what's written isn't one. */ -}}
+{{- $given := partial "text.html" (partial "compat/locale.html" .) -}}
+{{- $out := replace $given "_" "-" -}}
+{{- if not (findRE `^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$` $out 1) -}}
+  {{- warnf "Blueplate: in hugo.toml, params.locale: %q isn't a language. Use one such as en-US or en-GB." $given -}}
+  {{- $out = "en" -}}
+{{- end -}}
+{{- return $out -}}

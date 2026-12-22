@@ -1,0 +1,21 @@
+{{- /* Stops the build when what page-picture.html or page-link.html gave for a photo
+beside a page or in assets/ is the photo itself, whose address publishes it as it is,
+in any of the ways address-forms.html lists. The theme's give smaller copies, whose
+names aren't the photo's, but a site can change a copy of either.
+
+  partial "printed-original.html" (dict "page" .PageInner "address" .Destination "printed" $html "partial" "page-picture.html") */ -}}
+{{- $address := index (split (index (split .address "#") 0) "?") 0 -}}
+{{- if and $address (not (findRE `^([a-zA-Z][a-zA-Z0-9+.-]*:|//)` .address 1)) (not (hasSuffix $address "/")) .printed -}}
+  {{- with partial "file.html" (dict "page" .page "address" $address) -}}
+    {{- if eq (partial "file-kind.html" .) "photo" -}}
+      {{- $own := partial "own-name.html" . | default (path.Base .Name) -}}
+      {{- $forms := partial "address-forms.html" . -}}
+      {{- if and $forms (findRE (partial "address-re.html" $forms) (string $.printed) 1) -}}
+        {{- /* So the check of the page's text doesn't name it again. */ -}}
+        {{- $.page.Store.Set (printf "blueplate printed %s" (index $forms 0)) true -}}
+        {{- $says := index (dict "page-picture.html" (slice "prints" "Print the smaller copies picture.html makes") "page-link.html" (slice "links to" "Link to the smaller copy small-copy.html makes")) $.partial -}}
+        {{- errorf "Blueplate: %s: %s in your site %s the photo %s itself, so Hugo publishes it as it is, and a photo can have the place it was taken in it. %s, as the theme's %s does. Then delete %s before you build again." (partial "file-name.html" $.page) $.partial (index $says 0) $own (index $says 1) $.partial (partialCached "site-folders.html" "site").into -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

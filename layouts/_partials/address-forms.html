@@ -1,0 +1,19 @@
+{{- /* The ways a page can have the address of a file beside a page or in assets/, from
+the site's root: as Hugo writes it, with %20 for a space and %C3%A9 for é; with the
+letters in place of those; with ' as %27, as Hugo writes it in a tag; and each of these
+with &, ', ", < and > written as HTML writes them, as in fish&amp;chips.jpg. .Key has
+the address without publishing the file, as .RelPermalink does. Returns nothing for a
+file Hugo has no address for.
+
+  partial "address-forms.html" $file */ -}}
+{{- $out := slice -}}
+{{- $file := . -}}
+{{- with try $file.Key -}}
+  {{- with .Value -}}
+    {{- /* Hugo puts a number after a picture's: /party/room.jpg_3692465958001747876 */ -}}
+    {{- $key := cond (eq $file.ResourceType "image") (replaceRE `_[0-9]+$` "" .) . -}}
+    {{- $written := uniq (slice $key (partial "unescape.html" $key) (replace $key "'" "%27")) -}}
+    {{- range $written }}{{ $out = $out | append . (htmlEscape .) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (uniq $out) -}}

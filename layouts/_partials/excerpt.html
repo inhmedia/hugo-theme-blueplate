@@ -1,0 +1,14 @@
+{{- /* The first paragraph of a page, cut between words at about 155 characters, or ""
+when it has none.
+
+  partial "excerpt.html" . */ -}}
+{{- $max := 155 -}}
+{{- $text := "" -}}
+{{- with partial "paragraphs.html" .RawContent }}{{ $text = index . 0 }}{{ end -}}
+{{- if gt (strings.RuneCount $text) $max -}}
+  {{- $cut := substr $text 0 (sub $max 1) -}}
+  {{- $words := replaceRE `^(.*) [^ ]*$` "$1" $cut -}}
+  {{- if eq $words $cut }}{{ $words = substr $cut 0 (sub $max 2) }}{{ end -}}
+  {{- $text = printf "%s…" (replaceRE `[,;:.\s]+$` "" $words) -}}
+{{- end -}}
+{{- return $text -}}

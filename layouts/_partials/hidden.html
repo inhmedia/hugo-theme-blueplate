@@ -1,0 +1,46 @@
+{{- /* Checks the photos of pages Hugo doesn't list. site.Pages hasn't got one with
+"list: never" and "render: never", but Hugo publishes its files all the same. The
+content folder can have any name, and Hugo doesn't tell templates which, so this
+looks in every folder of the site and asks Hugo for a page at each end of its path:
+for pages/en/photos, that's /pages/en/photos, /en/photos and /photos. A page there
+that Hugo can't find is read from its file. `cascades` are the build settings that
+folders above give the pages under them.
+
+  partial "hidden.html" (dict "folder" "." "paths" (slice "") "cascades" $cascades) */ -}}
+{{- $folder := .folder }}{{ $paths := .paths }}{{ $cascades := .cascades -}}
+{{- $skip := slice ".git" "node_modules" -}}
+{{- if eq $folder "." }}{{ with partialCached "site-folders.html" "site" }}{{ $skip = slice ".git" "node_modules" "public" "resources" .publish .resources }}{{ end }}{{ end -}}
+{{- $entries := slice }}{{ with try (os.ReadDir $folder) }}{{ with .Value }}{{ $entries = . }}{{ end }}{{ end -}}
+{{- $found := false -}}
+{{- range $paths }}{{ if . }}{{ with site.GetPage . }}{{ $found = true }}{{ partialCached "originals.html" . .Path }}{{ end }}{{ end }}{{ end -}}
+{{- /* Every page file of the folder: index.md, _index.md, and each with a language in
+its name, such as index.es.md. A folder's cascade reaches the pages of its own
+language, or of all languages when either file has none in its name. */ -}}
+{{- $own := slice -}}
+{{- range $entries -}}
+  {{- if and (not .IsDir) (findRE `(?i)^_?index(\.[^.]+)?\.[^.]+$` .Name 1) (eq (partial "name-kind.html" .Name) "content") -}}
+    {{- $code := "" }}{{ with findRESubmatch `(?i)^_?index\.([^.]+)\.[^.]+$` .Name 1 }}{{ $code = lower (index . 0 1) }}{{ end -}}
+    {{- $file := path.Join $folder .Name -}}
+    {{- $own = $own | append (dict "file" $file "lang" $code "front" (partial "front-matter.html" $file) "branch" (hasPrefix .Name "_")) -}}
+  {{- end -}}
+{{- end -}}
+{{- range $own -}}
+  {{- $page := . -}}
+  {{- if not $found -}}
+    {{- $reach := slice }}{{ range $cascades }}{{ if or (not .lang) (not $page.lang) (eq .lang $page.lang) }}{{ $reach = $reach | append . }}{{ end }}{{ end -}}
+    {{- partial "unfound.html" (dict "file" .file "front" .front "cascades" $reach) -}}
+  {{- end -}}
+{{- end -}}
+{{- range $own -}}
+  {{- if .branch -}}
+    {{- $page := . -}}
+    {{- with partial "cascade-builds.html" .front }}{{ $cascades = $cascades | append (dict "file" $page.file "builds" . "lang" $page.lang) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $entries -}}
+  {{- $name := .Name -}}
+  {{- if and .IsDir (not (in $skip $name)) -}}
+    {{- $inside := slice "" }}{{ range $paths }}{{ $inside = $inside | append (printf "%s/%s" . $name) }}{{ end -}}
+    {{- partial "hidden.html" (dict "folder" (path.Join $folder $name) "paths" $inside "cascades" $cascades) -}}
+  {{- end -}}
+{{- end -}}

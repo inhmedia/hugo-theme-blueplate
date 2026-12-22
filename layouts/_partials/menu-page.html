@@ -1,0 +1,30 @@
+{{- /* Every menu on one page. It has its own print style, for paper menus. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- $menus := partialCached "menus.html" . -}}
+{{- if findRE `\S` .RawContent 1 }}{{ warnf "Blueplate: %s: the text of this page isn't printed. The page shows the menus from assets/menus/." (partial "file-name.html" .) }}{{ end -}}
+{{- $contact := slice }}{{ range slice $settings.addressLine $settings.phoneShown }}{{ with . }}{{ $contact = $contact | append . }}{{ end }}{{ end -}}
+<div class="menu menu--page">
+  <div class="wrap">
+    <p class="menu__paper"><b>{{ $settings.title }}</b> {{ delimit $contact ", " }}</p>
+    <div class="menu__head">
+      <h1>{{ partial "text.html" .Params.heading | default (partial "page-title.html" .) }}</h1>
+      {{ partial "key.html" (dict "menus" $menus "settings" $settings) }}
+    </div>
+    {{- if gt (len $menus) 1 }}
+    {{ partial "jump.html" (dict "menus" $menus "label" "Menus on this page" "show" false) }}
+    {{- end }}
+    {{- if not $menus }}
+    <p class="menu__note">The menu isn’t posted here yet.{{ with $settings.tel }} Call <a href="{{ . }}">{{ $settings.phoneShown }}</a> to ask what we’re serving.{{ end }}</p>
+    {{- end }}
+    {{- range $menus }}
+    <section class="menu__part" id="{{ .id }}" aria-labelledby="{{ .id }}-heading">
+      <h2 id="{{ .id }}-heading">{{ .name }}</h2>
+      {{- with .note }}
+      <p class="menu__note">{{ . }}</p>
+      {{- end }}
+      {{ partial "courses.html" (dict "menu" . "settings" $settings) }}
+    </section>
+    {{- end }}
+  </div>
+</div>
+{{- /**/ -}}

@@ -1,0 +1,36 @@
+{{- /* A list of links from the settings, and the entries of one of Hugo's own
+menus after them. A link without its label or address is left out, with a warning.
+
+  partial "links.html" (dict "setting" "footer" "menu" "footer") */ -}}
+{{- $out := slice -}}
+{{- $list := index site.Params .setting -}}
+{{- if reflect.IsMap $list }}{{ $list = slice $list }}{{ end -}}
+{{- if reflect.IsSlice $list -}}
+  {{- range $i, $link := $list -}}
+    {{- $label := "" }}{{ $href := "" -}}
+    {{- if reflect.IsMap $link }}{{ $label = partial "text.html" $link.label }}{{ $href = partial "text.html" $link.href }}{{ end -}}
+    {{- if and $label $href -}}
+      {{- with partial "href.html" $href }}{{ $out = $out | append (dict "label" $label "href" .) }}{{ end -}}
+    {{- else -}}
+      {{- warnf "Blueplate: in hugo.toml, params.%s: %q is missing from number %d. That link is left out." $.setting (cond (eq $label "") "label" "href") (add $i 1) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if $list -}}
+  {{- warnf "Blueplate: in hugo.toml, params.%s: write each link as [[params.%s]] with a label and an href." .setting .setting -}}
+{{- end -}}
+{{- with .menu -}}
+  {{- range index site.Menus . -}}
+    {{- $label := partial "text.html" .Name }}{{ $href := partial "text.html" .URL -}}
+    {{- if not $label -}}
+      {{- warnf "Blueplate: in hugo.toml, menus.%s: the entry for %q needs a name. It's left out." $.menu $href -}}
+    {{- else if not $href -}}
+      {{- warnf "Blueplate: in hugo.toml, menus.%s: %q needs a url, or a pageRef to a page that's there. It's left out." $.menu $label -}}
+    {{- else -}}
+      {{- with partial "href.html" $href }}{{ $out = $out | append (dict "label" $label "href" .) }}{{ end -}}
+    {{- end -}}
+    {{- range .Children -}}
+      {{- warnf "Blueplate: in hugo.toml, menus.%s: %q is under %q. The theme's menus have one level, so it's left out. Take its \"parent\" out to show it." $.menu .Name $label -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

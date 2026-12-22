@@ -1,0 +1,14 @@
+{{- /* The pages search engines and llms.txt get: not the ones marked noindex, or
+without a title. Says which have no title.
+
+  $pages := partialCached "pages.html" . */ -}}
+{{- $out := slice -}}
+{{- range site.Pages -}}
+  {{- $listed := and .Permalink (not (partial "switch.html" .Params.noindex)) (not .Sitemap.Disable) -}}
+  {{- if and (eq .Kind "page") (not (partial "text.html" .Title)) -}}
+    {{- warnf "Blueplate: %s has no title. It's left out of the sitemap and llms.txt." (partial "file-name.html" .) -}}
+    {{- $listed = false -}}
+  {{- end -}}
+  {{- if and $listed (in (slice "home" "section" "page") .Kind) }}{{ $out = $out | append . }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

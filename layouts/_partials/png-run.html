@@ -1,0 +1,36 @@
+{{- /* Where the last part of a PNG's picture data (IDAT) starts, when the parts from
+`first` on are all the same length but the first and the last, as photo programs
+write them, so that the walk can go there at once. A PNG keeps those parts together.
+Each is a length in 4 bytes, "IDAT", the data and a 4-byte check, so the letters come
+the length and 8 bytes after the ones before. Returns -1 when the letters in the file
+don't come at those places, such as when another part comes between them or they're
+also in the data by chance.
+
+  partial "png-run.html" (dict "bytes" $bytes "first" 33) */ -}}
+{{- $bytes := .bytes }}{{ $first := int .first -}}
+{{- $out := -1 -}}
+{{- $pieces := split $bytes "IDAT" -}}
+{{- $total := sub (len $pieces) 1 -}}
+{{- /* Which "IDAT" is the first part's. Only the text before it is counted through. */ -}}
+{{- $at := 0 }}{{ $from := -1 -}}
+{{- range $i, $piece := $pieces -}}
+  {{- $at = add $at (len $piece) -}}
+  {{- if ge $at (add $first 4) }}{{ if eq $at (add $first 4) }}{{ $from = $i }}{{ end }}{{ break }}{{ end -}}
+  {{- $at = add $at 4 -}}
+{{- end -}}
+{{- if ge $from 0 -}}
+  {{- $count := sub $total $from -}}
+  {{- $length := partial "bytes-number.html" (dict "bytes" $bytes "at" $first "size" 4) -}}
+  {{- if eq $count 1 -}}
+    {{- $out = $first -}}
+  {{- else if eq (len (index $pieces (add $from 1))) (add $length 8) -}}
+    {{- /* The second part's length, which all but the last have. */ -}}
+    {{- $each := partial "bytes-number.html" (dict "bytes" $bytes "at" (add $first 12 $length) "size" 4) -}}
+    {{- $alike := true -}}
+    {{- range after (add $from 2) (first $total $pieces) -}}
+      {{- if ne (len .) (add $each 8) }}{{ $alike = false }}{{ break }}{{ end -}}
+    {{- end -}}
+    {{- if $alike }}{{ $out = sub (len $bytes) (len (index $pieces $total)) 8 }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

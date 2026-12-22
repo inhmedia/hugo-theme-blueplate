@@ -1,0 +1,20 @@
+{{- /* Runs checks.html once in a build for each language, for the first page or file
+that asks. baseof.html asks with every page, and 404.html, sitemap.xml, robots.txt and
+llms.txt ask too, so a site with a baseof.html of its own is still checked. The checks read
+every page, static/ and assets/. Pages that render at the same time wait for the one
+run of a file made with resources.FromString; with partialCached they run them too,
+dozens of times in a large site. That file isn't made again when hugo server or hugo
+--watch builds again, so once a page or file renders a second time, the checks go
+through partialCached, which runs them again when a page changes. `for` tells the
+files of one page apart, such as its HTML and llms.txt.
+
+  partial "checks-once.html" (dict "page" . "for" "html") */ -}}
+{{- $page := .page -}}
+{{- $seen := printf "blueplate-rendered %s %s %s" site.Language.Lang .for $page.Path -}}
+{{- if hugo.Store.Get $seen }}{{ hugo.Store.Set "blueplate-again" true }}{{ end -}}
+{{- hugo.Store.Set $seen true -}}
+{{- if hugo.Store.Get "blueplate-again" -}}
+  {{- partialCached "checks.html" $page site.Language.Lang -}}
+{{- else -}}
+  {{- $checked := (resources.FromString (printf "_blueplate/checks/%s.txt" site.Language.Lang) `{{ partial "checks.html" . }}` | resources.ExecuteAsTemplate (printf "_blueplate/checks/%s-done.txt" site.Language.Lang) $page).Content -}}
+{{- end -}}

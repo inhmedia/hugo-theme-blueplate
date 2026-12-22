@@ -1,0 +1,37 @@
+{{- /* One plate from assets/plates.yaml or params.dish, checked. Returns its `main`,
+`sides`, `price` as printed, and `with`, or false when a part is missing.
+
+  partial "read-plate.html" (dict "plate" $plate "where" "assets/plates.yaml, mon" "currency" $currency) */ -}}
+{{- $where := .where -}}
+{{- $plate := .plate -}}
+{{- $out := false -}}
+{{- if reflect.IsMap $plate -}}
+  {{- partial "keys.html" (dict "of" $plate "allowed" (slice "main" "sides" "price" "with") "where" $where) -}}
+  {{- $main := partial "text.html" $plate.main -}}
+  {{- $sides := slice -}}
+  {{- if reflect.IsSlice $plate.sides }}{{ range $plate.sides }}{{ with partial "text.html" . }}{{ $sides = $sides | append . }}{{ end }}{{ end }}{{ end -}}
+  {{- $cost := partial "text.html" $plate.price -}}
+  {{- $problem := "" -}}
+  {{- if not $main -}}
+    {{- $problem = "main: needs the name of the dish" -}}
+  {{- else if ne (len $sides) 2 -}}
+    {{- $problem = "sides: needs two sides: [Buttered greens, Mashed potato]" -}}
+  {{- else if not (findRE `^[0-9]+(\.[0-9]+)?$` $cost) -}}
+    {{- $problem = "price: needs a price, as a number" -}}
+  {{- end -}}
+  {{- if $problem -}}
+    {{- warnf "Blueplate: %s: %s. The plate is left out." $where $problem -}}
+  {{- else -}}
+    {{- $read := partial "price.html" (dict "price" $cost "currency" .currency) -}}
+    {{- with $read.tooFine }}{{ partial "too-fine.html" (dict "where" $where "name" $main "amount" . "currency" $.currency) }}{{ end -}}
+    {{- $with := partial "text.html" $plate.with -}}
+    {{- if gt (strings.RuneCount $with) 16 -}}
+      {{- warnf "Blueplate: %s: with: %q is too long for the cup, so it's left out. Use 16 characters or fewer." $where $with -}}
+      {{- $with = "" -}}
+    {{- end -}}
+    {{- $out = dict "main" $main "sides" $sides "price" (printf "%s%s" .currency.symbol (index $read.prices 0).text) "with" $with -}}
+  {{- end -}}
+{{- else if $plate -}}
+  {{- warnf "Blueplate: %s: needs a main, two sides and a price. The plate is left out." $where -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,22 @@
+{{- /* A page Hugo has that site.GetPage can't find, such as one in a folder whose name
+has an accent written as a letter and a mark, the way older Mac disks keep it. Its
+own file decides: its build settings, or a cascade from a folder above it.
+
+  partial "unfound.html" (dict "file" "content/Fête/index.md" "front" $front "cascades" $cascades) */ -}}
+{{- partial "folder-drawings.html" (dict "page" .file "folder" (path.Dir .file) "at" "" "deep" (hasPrefix (path.Base .file) "index")) -}}
+{{- $photos := partial "loose-photos.html" (dict "folder" (path.Dir .file) "deep" (hasPrefix (path.Base .file) "index")) -}}
+{{- if and $photos .front -}}
+  {{- $own := partial "builds-in.html" .front -}}
+  {{- $builds := slice }}{{ $advice := "" -}}
+  {{- if $own -}}
+    {{- range $own }}{{ $builds = $builds | append .value }}{{ end -}}
+    {{- $advice = printf "Add \"publishResources: false\" under %q in this page's front matter." (index $own 0).key -}}
+  {{- else -}}
+    {{- range .cascades }}{{ range .builds }}{{ $builds = $builds | append . }}{{ end }}{{ end -}}
+    {{- with .cascades }}{{ $advice = printf "Its build settings come from the cascade in %s. Add \"publishResources: false\" there." (index (last 1 .) 0).file }}{{ end -}}
+  {{- end -}}
+  {{- $kept := true }}{{ range $builds }}{{ if not (partial "kept-back.html" .) }}{{ $kept = false }}{{ end }}{{ end -}}
+  {{- if not $kept -}}
+    {{- errorf "Blueplate: %s: Hugo would publish %s as it is, and a photo can have the place it was taken in it. %s Then delete %s before you build again." .file (delimit $photos ", ") $advice (partialCached "site-folders.html" "site").into -}}
+  {{- end -}}
+{{- end -}}

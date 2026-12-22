@@ -1,0 +1,95 @@
+{{- /* Structured data. Every node has an @id, so they link up:
+WebSite → Restaurant → Menu → MenuSection → MenuItem. */ -}}
+{{- $s := .settings -}}
+{{- $page := .page -}}
+{{- $home := absLangURL "" -}}
+{{- $menuUrl := partial "absolute.html" (partial "menu-url.html" .) -}}
+{{- $websiteId := printf "%s#website" $home -}}
+{{- $restaurantId := printf "%s#restaurant" $home -}}
+
+{{- $website := dict "@type" "WebSite" "@id" $websiteId "url" $home "name" $s.title "inLanguage" $s.locale "publisher" (dict "@id" $restaurantId) -}}
+{{- with $s.description }}{{ $website = merge $website (dict "description" .) }}{{ end -}}
+
+{{- /* The restaurant. The menus whose dishes are on this page are described below; the others get a name and a link. */ -}}
+{{- $address := dict "@type" "PostalAddress" -}}
+{{- range $name, $key := dict "streetAddress" "street" "addressLocality" "locality" "addressRegion" "region" "postalCode" "postalCode" "addressCountry" "country" -}}
+  {{- with index $s.address $key }}{{ $address = merge $address (dict $name .) }}{{ end -}}
+{{- end -}}
+{{- $restaurant := dict "@type" "Restaurant" "@id" $restaurantId "name" $s.title "url" $home -}}
+{{- if gt (len $address) 1 }}{{ $restaurant = merge $restaurant (dict "address" $address) }}{{ end -}}
+{{- with $s.defaultImage.src }}{{ with (partialCached "site-picture.html" . . site.Language.Lang).url }}{{ $restaurant = merge $restaurant (dict "image" .) }}{{ end }}{{ end -}}
+{{- $same := slice -}}
+{{- range $s.social }}{{ if findRE `(?i)^https?://` (string .href) 1 }}{{ $same = $same | append (string .href) }}{{ end }}{{ end -}}
+{{- /* Search engines read "00:00 to 00:00" as closed all day. */ -}}
+{{- $closed := slice -}}
+{{- range $s.closures }}{{ $closed = $closed | append (dict "@type" "OpeningHoursSpecification" "validFrom" .from "validThrough" .last "opens" "00:00" "closes" "00:00") }}{{ end -}}
+{{- $shown := partial "shown-menus.html" $page -}}
+{{- $shownIds := slice }}{{ range $shown }}{{ $shownIds = $shownIds | append .id }}{{ end -}}
+{{- $menus := slice -}}
+{{- range partialCached "menus.html" $page -}}
+  {{- $id := printf "%s#%s" $menuUrl .id -}}
+  {{- $menus = $menus | append (cond (in $shownIds .id) (dict "@id" $id) (dict "@type" "Menu" "@id" $id "name" .name "url" $id)) -}}
+{{- end -}}
+{{- range $name, $value := dict
+  "description" $s.description
+  "telephone" $s.phone
+  "hasMap" (string $s.mapUrl)
+  "servesCuisine" $s.cuisine
+  "priceRange" $s.priceRange
+  "currenciesAccepted" $s.currency.code
+  "openingHoursSpecification" (partial "hours/specification.html" $s.week)
+  "specialOpeningHoursSpecification" $closed
+  "acceptsReservations" (partial "absolute.html" $s.reserve)
+  "hasMenu" $menus
+  "sameAs" $same
+-}}
+  {{- if $value }}{{ $restaurant = merge $restaurant (dict $name $value) }}{{ end -}}
+{{- end -}}
+
+{{- $webpage := dict "@type" .type "@id" (printf "%s#webpage" .address) "url" .address "name" .title "inLanguage" $s.locale "isPartOf" (dict "@id" $websiteId) "about" (dict "@id" $restaurantId) -}}
+{{- with .description }}{{ $webpage = merge $webpage (dict "description" .) }}{{ end -}}
+{{- with .image }}{{ $webpage = merge $webpage (dict "primaryImageOfPage" (dict "@type" "ImageObject" "url" .)) }}{{ end -}}
+{{- $graph := slice $website $restaurant -}}
+{{- with partial "crumbs.html" $page -}}
+  {{- $id := printf "%s#breadcrumb" $.address -}}
+  {{- $items := slice -}}
+  {{- range $i, $crumb := . }}{{ $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "name" .name "item" .url) }}{{ end -}}
+  {{- $graph = $graph | append (merge $webpage (dict "breadcrumb" (dict "@id" $id))) | append (dict "@type" "BreadcrumbList" "@id" $id "itemListElement" $items) -}}
+{{- else -}}
+  {{- $graph = $graph | append $webpage -}}
+{{- end -}}
+
+{{- range $shown -}}
+  {{- $id := printf "%s#%s" $menuUrl .id -}}
+  {{- $sections := slice -}}
+  {{- range .sections -}}
+    {{- $dishes := slice -}}
+    {{- range $dish := .items -}}
+      {{- $node := dict "@type" "MenuItem" "name" .name -}}
+      {{- with .description }}{{ $node = merge $node (dict "description" .) }}{{ end -}}
+      {{- /* A price that's a word has no number to give. */ -}}
+      {{- $offers := slice -}}
+      {{- range .prices -}}
+        {{- if isset . "amount" -}}
+          {{- $offer := dict "@type" "Offer" "price" .text -}}
+          {{- with .label }}{{ $offer = merge $offer (dict "name" .) }}{{ end -}}
+          {{- with $s.currency.code }}{{ $offer = merge $offer (dict "priceCurrency" .) }}{{ end -}}
+          {{- if $dish.soldOut }}{{ $offer = merge $offer (dict "availability" "https://schema.org/SoldOut") }}{{ end -}}
+          {{- $offers = $offers | append $offer -}}
+        {{- end -}}
+      {{- end -}}
+      {{- with $offers }}{{ $node = merge $node (dict "offers" .) }}{{ end -}}
+      {{- $diets := slice -}}
+      {{- range $s.marks }}{{ if and .diet (in $dish.marks .code) }}{{ $diets = $diets | append (printf "https://schema.org/%s" .diet) }}{{ end }}{{ end -}}
+      {{- with $diets }}{{ $node = merge $node (dict "suitableForDiet" .) }}{{ end -}}
+      {{- $dishes = $dishes | append $node -}}
+    {{- end -}}
+    {{- $section := dict "@type" "MenuSection" "name" .name "hasMenuItem" $dishes -}}
+    {{- with .note }}{{ $section = merge $section (dict "description" .) }}{{ end -}}
+    {{- $sections = $sections | append $section -}}
+  {{- end -}}
+  {{- $menu := dict "@type" "Menu" "@id" $id "name" .name "url" $id "inLanguage" $s.locale "hasMenuSection" $sections -}}
+  {{- with .note }}{{ $menu = merge $menu (dict "description" .) }}{{ end -}}
+  {{- $graph = $graph | append $menu -}}
+{{- end -}}
+{{- return dict "@context" "https://schema.org" "@graph" $graph -}}

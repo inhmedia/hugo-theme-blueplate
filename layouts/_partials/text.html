@@ -1,0 +1,16 @@
+{{- /* A value from the settings, a YAML file or the front matter as text,
+whatever type it was written as. A list prints as "a, b", and nothing or a
+group of settings as "".
+
+  partial "text.html" site.Params.intro */ -}}
+{{- $out := "" -}}
+{{- if reflect.IsSlice . -}}
+  {{- $parts := slice -}}
+  {{- range . }}{{ with partial "text.html" . }}{{ $parts = $parts | append . }}{{ end }}{{ end -}}
+  {{- $out = delimit $parts ", " -}}
+{{- else if hasPrefix (printf "%T" .) "float" -}}
+  {{- $out = string . -}}
+{{- else if and (ne . nil) (not (reflect.IsMap .)) -}}
+  {{- $out = strings.TrimSpace (printf "%v" .) -}}
+{{- end -}}
+{{- return $out -}}

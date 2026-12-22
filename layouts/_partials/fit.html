@@ -1,0 +1,24 @@
+{{- /* The type size that fits a name or a price in its part of the plate, in
+hundredths of the plate's width. The same table as fit() in assets/js/lib/plates.ts,
+where it's explained: the biggest size, that size times the letters of the longest
+word, and the size squared times all the letters.
+
+  partial "fit.html" (dict "text" "Pot roast and gravy" "part" "main" "long" false) */ -}}
+{{- $sizes := dict
+  "main" (dict "size" 8.4 "word" 97.0)
+  "mainLong" (dict "size" 8.4 "word" 82.0 "room" 1485.0)
+  "left" (dict "size" 5.0 "word" 45.0)
+  "leftLong" (dict "size" 5.0 "word" 45.0 "room" 675.0)
+  "right" (dict "size" 5.0 "word" 38.0)
+  "rightLong" (dict "size" 5.0 "word" 38.0 "room" 450.0)
+  "price" (dict "size" 5.6 "word" 33.6)
+  "priceLong" (dict "size" 4.9 "word" 28.2)
+-}}
+{{- $part := index $sizes (cond .long (printf "%sLong" .part) .part) -}}
+{{- $longest := 1 -}}
+{{- /* A soft hyphen only shows when a word breaks at it. */ -}}
+{{- range split (replaceRE `[\s\p{Z}\x{FEFF}\x{00AD}]+` " " .text) " " }}{{ $longest = math.Max $longest (strings.RuneCount .) }}{{ end -}}
+{{- $size := math.Min $part.size (div $part.word $longest) -}}
+{{- with $part.room }}{{ $size = math.Min $size (math.Sqrt (div . (strings.RuneCount (replace $.text "\u00ad" "")))) }}{{ end -}}
+{{- /* Down to a tenth, so every generator prints the same number. */ -}}
+{{- return div (math.Floor (mul $size 10.0)) 10.0 -}}

@@ -1,0 +1,8 @@
+{{- /* Whether XMP, or other text, names the camera's make, model or serial number, or
+the place. The creator's or the camera owner's name, a copyright or the software may
+stay.
+
+  partial "xmp-camera.html" $text */ -}}
+{{- $out := false -}}
+{{- if findRE `(?i)(exif:GPS(Latitude|Longitude)|tiff:(Make|Model)|(aux|exifEX):(SerialNumber|BodySerialNumber|LensSerialNumber)|photoshop:(City|State|Country)|Iptc4xmpCore:(Location|CountryCode)|Iptc4xmpExt:Location(Created|Shown))` . 1 }}{{ $out = true }}{{ end -}}
+{{- return $out -}}

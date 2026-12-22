@@ -1,0 +1,10 @@
+{{- /* A date as "2026-12-24", whether it was written with quotes or without.
+Returns "" when it isn't a day that exists.
+
+  partial "day.html" .from */ -}}
+{{- $day := replaceRE `^(\d{4}-\d\d-\d\d)[T ]00:00:00.*$` "$1" (partial "text.html" .) -}}
+{{- $out := "" -}}
+{{- if findRE `^\d{4}-\d\d-\d\d$` $day -}}
+  {{- with try (time.AsTime $day) }}{{ if not .Err }}{{ $out = $day }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

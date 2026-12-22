@@ -1,0 +1,24 @@
+{{- /* A folder in content/: its own text from _index.md, then a link to each page. */ -}}
+{{- define "main" }}
+<div class="menu">
+  <div class="wrap">
+    <div class="menu__head">
+      <h1>{{ partial "text.html" .Params.heading | default (partial "page-title.html" .) }}</h1>
+    </div>
+    <div class="page">
+      <div class="prose">
+        {{ .Content }}
+        {{- $pages := slice }}{{ range .Pages }}{{ if partial "text.html" .Title }}{{ $pages = $pages | append . }}{{ end }}{{ end }}
+        {{- with $pages }}
+        <ul>
+          {{- range . }}
+          <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+          {{- end }}
+        </ul>
+        {{- end }}
+      </div>
+      {{ partialCached "page-side.html" . }}
+    </div>
+  </div>
+</div>
+{{- end }}

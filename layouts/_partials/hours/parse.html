@@ -1,0 +1,82 @@
+{{- /*
+  Reads a line of opening hours, such as
+    Mon-Wed 9:00-17:30; Fri 11:00-14:00, 17:00-22:00
+  The same rules as parseHours() in hours.ts. Returns a map with `week`, seven
+  lists of openings from Monday (each a map of `open` and `close` in minutes),
+  and `error`, which is empty when every part could be read.
+*/ -}}
+{{- $names := slice "monday" "tuesday" "wednesday" "thursday" "friday" "saturday" "sunday" -}}
+{{- $week := dict -}}
+{{- $error := "" -}}
+{{- $clean := replaceRE `\s*[-–—]\s*` "-" (string (. | default "")) -}}
+{{- range $part := split $clean ";" -}}
+	{{- $entry := strings.TrimSpace $part -}}
+	{{- if and $entry (not $error) -}}
+		{{- $match := index (findRESubmatch `(?i)^([^\d]*?)\s*(\d.*|closed)?$` $entry) 0 -}}
+		{{- $rest := index $match 2 -}}
+		{{- if or (not (index $match 1)) (not $rest) -}}
+			{{- $error = printf "%q needs days and times, such as Mon-Fri 9:00-17:30." $entry -}}
+		{{- else -}}
+			{{- $ranges := slice -}}
+			{{- if ne (lower $rest) "closed" -}}
+				{{- range split $rest "," -}}
+					{{- $text := strings.TrimSpace . -}}
+					{{- $m := findRESubmatch `^(\d{1,2})(?::(\d\d))?-(\d{1,2})(?::(\d\d))?$` $text -}}
+					{{- $open := -1 -}}{{- $close := -1 -}}{{- $bad := true -}}{{- $unclear := false -}}{{- $early := false -}}
+					{{- with $m -}}
+						{{- $p := slice -}}
+						{{- range after 1 (index . 0) -}}{{- $p = $p | append (int (strings.TrimLeft "0" . | default "0")) -}}{{- end -}}
+						{{- $open = add (mul (index $p 0) 60) (index $p 1) -}}
+						{{- $close = add (mul (index $p 2) 60) (index $p 3) -}}
+						{{- $bad = or (ge $open 1440) (gt (sub $close $open) 1440) (gt (index $p 1) 59) (gt (index $p 3) 59) (eq $open $close) -}}
+						{{- $short := and (or (not (index . 0 2)) (not (index . 0 4))) (le (index $p 0) 12) (le (index $p 2) 12) -}}
+						{{- $unclear = or $short (and (lt $close $open) (le (index $p 0) 12)) -}}
+						{{- $early = and (eq (len (index . 0 1)) 1) (ge $open 60) (lt $open 360) (le $close 720) -}}
+					{{- end -}}
+					{{- if $bad -}}
+						{{- $error = $error | default (printf "%q isn't a time range. Use the 24-hour clock, such as 9:00-17:30." $text) -}}
+					{{- else if $unclear -}}
+						{{- $error = $error | default (printf "%q could be morning or evening. Use the 24-hour clock: 17:00 is 5 pm, and 26:00 is 2 am the next day." $text) -}}
+					{{- else if $early -}}
+						{{- $error = $error | default (printf "%q could be morning or evening. Write %02d:%02d-%02d:%02d or %02d:%02d-%02d:%02d." $text
+							(div $open 60) (mod $open 60) (div $close 60) (mod $close 60)
+							(add (div $open 60) 12) (mod $open 60) (add (div $close 60) 12) (mod $close 60)) -}}
+					{{- else -}}
+						{{- $ranges = $ranges | append (dict "open" $open "close" (cond (lt $close $open) (add $close 1440) $close)) -}}
+					{{- end -}}
+				{{- end -}}
+			{{- end -}}
+			{{- range $name := split (replaceRE `\s+` " " (index $match 1)) " " -}}
+				{{- $days := slice -}}
+				{{- if eq (lower $name) "daily" -}}
+					{{- $days = seq 0 6 -}}
+				{{- else -}}
+					{{- $ends := slice -}}
+					{{- range split $name "-" -}}
+						{{- $want := lower . -}}{{- $found := -1 -}}
+						{{- if ge (len $want) 3 -}}{{- range $i, $day := $names -}}{{- if hasPrefix $day $want -}}{{- $found = $i -}}{{- end -}}{{- end -}}{{- end -}}
+						{{- if lt $found 0 -}}{{- $error = $error | default (printf "%q isn't a day. Use Mon, Tue, Wed, Thu, Fri, Sat or Sun." .) -}}{{- end -}}
+						{{- $ends = $ends | append $found -}}
+					{{- end -}}
+					{{- if not $error -}}
+						{{- $from := index $ends 0 -}}{{- $to := cond (gt (len $ends) 1) (index $ends 1) $from -}}
+						{{- range seq 0 (mod (add (sub $to $from) 7) 7) -}}{{- $days = $days | append (mod (add $from .) 7) -}}{{- end -}}
+					{{- end -}}
+				{{- end -}}
+				{{- range $days -}}
+					{{- $key := string . -}}
+					{{- if isset $week $key -}}
+						{{- $error = $error | default (printf "%q is listed twice. Put its times together, separated by a comma." (title (substr (index $names .) 0 3))) -}}
+					{{- end -}}
+					{{- $week = merge $week (dict $key (cond (gt (len $ranges) 1) (sort $ranges "open") $ranges)) -}}
+				{{- end -}}
+			{{- end -}}
+		{{- end -}}
+	{{- end -}}
+{{- end -}}
+{{- $none := slice -}}
+{{- $days := slice
+	(index $week "0" | default $none) (index $week "1" | default $none) (index $week "2" | default $none) (index $week "3" | default $none)
+	(index $week "4" | default $none) (index $week "5" | default $none) (index $week "6" | default $none)
+-}}
+{{- return dict "week" $days "error" $error -}}

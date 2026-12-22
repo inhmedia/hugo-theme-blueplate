@@ -1,0 +1,12 @@
+{{- /* The address, how to get there and a link to a map. */ -}}
+{{- $settings := partialCached "settings.html" . -}}
+{{- with $settings.addressLine }}
+<p class="big">{{ . }}</p>
+{{- end }}
+{{- with $settings.directions }}
+<p>{{ . }}</p>
+{{- end }}
+{{- with $settings.mapUrl }}
+<p><a href="{{ . }}">Get directions</a></p>
+{{- end }}
+{{- /**/ -}}

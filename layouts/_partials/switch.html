@@ -1,0 +1,2 @@
+{{- /* Whether a switch in the front matter, such as noindex, is on: true, with quotes or without. */ -}}
+{{- return in (slice "true" "yes") (lower (partial "text.html" .)) -}}

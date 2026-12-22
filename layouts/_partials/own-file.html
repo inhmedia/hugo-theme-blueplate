@@ -1,0 +1,9 @@
+{{- /* Whether a file is there in the site's folder itself. fileExists and os.Stat also
+find a file of the same path in the folder of any theme or module, which Hugo lays over
+the site's; os.ReadDir lists only the site's own.
+
+  partial "own-file.html" "static/party/room.jpg" */ -}}
+{{- $file := path.Clean . -}}
+{{- $out := false -}}
+{{- with try (os.ReadDir (path.Dir $file)) }}{{ with .Value }}{{ range . }}{{ if eq .Name (path.Base $file) }}{{ $out = true }}{{ end }}{{ end }}{{ end }}{{ end -}}
+{{- return $out -}}

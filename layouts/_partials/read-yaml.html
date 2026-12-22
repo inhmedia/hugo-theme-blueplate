@@ -1,0 +1,17 @@
+{{- /* What a YAML file in assets/ says, or false if it's empty. Stops the build at one
+that can't be read, and returns "unreadable".
+
+  partial "read-yaml.html" (resources.Get "plates.yaml") */ -}}
+{{- $file := . -}}
+{{- /* Some editors on Windows put a mark at the start of the file, which Hugo reads as text. */ -}}
+{{- if hasPrefix .Content "\ufeff" }}{{ $file = resources.FromString (printf "blueplate/%s" (strings.TrimPrefix "/" .Name)) (strings.TrimPrefix "\ufeff" .Content) }}{{ end -}}
+{{- $out := false -}}
+{{- with try (transform.Unmarshal $file) -}}
+  {{- with .Err -}}
+    {{- errorf "Blueplate: assets/%s can't be read: %s" (strings.TrimPrefix "/" $.Name) (replaceRE `(?s)^.*error calling Unmarshal: ` "" (printf "%v" .)) -}}
+    {{- $out = "unreadable" -}}
+  {{- else with .Value -}}
+    {{- $out = . -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

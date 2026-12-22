@@ -1,0 +1,10 @@
+{{- /* A path in the site's folder, from a full address or one from the site's folder,
+cleaned; "" when it's outside the site's folder, where templates can't read.
+
+  partial "in-site.html" "themes/extra/../photos" */ -}}
+{{- $path := replace . "\\" "/" -}}
+{{- $site := strings.TrimRight "/" (replace hugo.WorkingDir "\\" "/") -}}
+{{- if eq $path $site }}{{ $path = "." }}{{ else if hasPrefix $path (printf "%s/" $site) }}{{ $path = strings.TrimPrefix (printf "%s/" $site) $path }}{{ end -}}
+{{- $path = path.Clean $path -}}
+{{- if or (hasPrefix $path "/") (eq $path "..") (hasPrefix $path "../") (findRE `^[A-Za-z]:` $path 1) }}{{ $path = "" }}{{ end -}}
+{{- return $path -}}

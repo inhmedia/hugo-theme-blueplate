@@ -1,0 +1,70 @@
+{{- /* What's checked once in each language, whichever page is made first. */ -}}
+{{- range site.Pages }}{{ partialCached "originals.html" . .Path }}{{ end -}}
+{{- with site.Home }}{{ partialCached "originals.html" . .Path }}{{ end -}}
+{{- $site := partialCached "site-cascade.html" "site" -}}
+{{- $cascades := slice }}{{ with $site.builds }}{{ $cascades = slice (dict "file" $site.file "builds" .) }}{{ end -}}
+{{- partial "hidden.html" (dict "folder" "." "paths" (slice "") "cascades" $cascades) -}}
+{{- $folders := partialCached "site-folders.html" "site" -}}
+{{- range $folders.static -}}
+  {{- /* Templates can read only the site's own folder. */ -}}
+  {{- if or (hasPrefix .folder "/") (eq .folder "..") (hasPrefix .folder "../") -}}
+    {{- if .module -}}
+      {{- /* Hugo 0.147.6 lets a mount for a theme or module reach out of its folder. */ -}}
+      {{- errorf "Blueplate: %s is published as it is, and it's outside the site's folder, so the theme can't check the photos in it for camera or location data. A mount for %s puts it in static/. Move the folder into %s and change the mount to match. Then delete %s before you build again." .folder .module .module $folders.into -}}
+    {{- else if .mount -}}
+      {{- errorf "Blueplate: %s is published as it is, and it's outside the site's folder, so the theme can't check the photos in it for camera or location data. A mount in the site's settings puts it in static/. Move the folder into the site's folder, or link it there, and change the mount to match. Then delete %s before you build again." .folder $folders.into -}}
+    {{- else -}}
+      {{- errorf "Blueplate: %s is published as it is, and it's outside the site's folder, so the theme can't check the photos in it for camera or location data. Move it into the site's folder, or link it there, and name it there in staticDir. Then delete %s before you build again." .folder $folders.into -}}
+    {{- end -}}
+  {{- end -}}
+  {{- partialCached "static-photos.html" (dict "folder" .folder "root" .folder "at" .at "kind" "static") .folder .at -}}
+{{- end -}}
+{{- range $folders.assetFolders -}}
+  {{- /* Templates can read only the site's own folder. A drawing from outside it is read through Hugo, below. */ -}}
+  {{- if not (or (hasPrefix .folder "/") (eq .folder "..") (hasPrefix .folder "../")) -}}
+    {{- partialCached "static-photos.html" (dict "folder" .folder "root" .folder "at" .at "kind" "assets") "assets" .folder .at -}}
+  {{- end -}}
+{{- end -}}
+{{- partial "asset-drawings.html" $folders -}}
+{{- /* Made here, before the pages that look photos up in it. */ -}}
+{{- $paths := partialCached "photo-paths.html" "site" site.Language.Lang -}}
+{{- /* The theme's render hooks keep the originals of photos off the site. Another hook
+can take the place of each: the site's own, for all pages or a section's, one from
+another theme or module, or from Hugo 0.148 Hugo's own, with useEmbedded = "always".
+The site's own are found by their files; the others by a page rendered here. The
+theme's hooks print what page-picture.html and page-link.html give, and a site can
+change a copy of those, so the page is compared with what they give here. When they
+give nothing, any <img> or <a> is another hook's. */ -}}
+{{- $probe := .RenderString "![p](https://example.invalid/p.png) [q]()" -}}
+{{- $img := partial "page-picture.html" (dict "page" . "src" "https://example.invalid/p.png" "alt" "p" "title" "") | string -}}
+{{- $a := "" }}{{ with partial "page-link.html" (dict "page" . "address" "") }}{{ $a = partial "link-tag.html" (dict "url" . "title" "" "text" "q") | string }}{{ end -}}
+{{- $replaced := dict "image" (cond (ne $img "") (not (strings.Contains $probe $img)) (strings.Contains $probe "<img")) "link" (cond (ne $a "") (not (strings.Contains $probe $a)) (strings.Contains $probe "<a")) -}}
+{{- $what := dict "image" (slice "pictures in Markdown" "photos") "link" (slice "links in Markdown" "the photos they link to") -}}
+{{- range $hook, $other := $replaced -}}
+  {{- $own := partial "own-hook.html" (dict "hook" $hook "folder" $folders.layouts) -}}
+  {{- if or $own $other -}}
+    {{- $things := index $what $hook 0 }}{{ $photos := index $what $hook 1 -}}
+    {{- $then := printf "then delete %s before you build again." $folders.into -}}
+    {{- $embedded := false -}}
+    {{- range partial "pick.html" (dict "map" $site.all "key" "markup") }}{{ range partial "pick.html" (dict "map" . "key" "goldmark") }}{{ range partial "pick.html" (dict "map" . "key" "renderhooks") }}{{ range partial "pick.html" (dict "map" . "key" $hook) }}{{ range partial "pick.html" (dict "map" . "key" "useembedded") }}{{ if eq . "always" }}{{ $embedded = true }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end -}}
+    {{- with $own -}}
+      {{- /* It may be a copy of the theme's, changed or not: the theme can't tell what it does. The theme's hooks use these partials. */ -}}
+      {{- $change := index (dict "image" (slice "how pictures are printed" "page-picture.html" "prints each picture with it") "link" (slice "where links go" "page-link.html" "gets each address from it")) $hook -}}
+      {{- errorf "Blueplate: %s go through %s in place of the theme's render hook, and the theme can't tell whether that file publishes %s as they are. A photo can have the place it was taken in it. Take that file out, and to change %s, change a copy of the theme's %s at %s/_partials/%s in your site: the theme's hook %s. Then delete %s before you build again." $things . $photos (index $change 0) (index $change 1) $folders.layouts (index $change 1) (index $change 2) $folders.into -}}
+    {{- else -}}
+      {{- if and $embedded (ge hugo.Version "0.148.0") -}}
+        {{- errorf "Blueplate: %s don't go through the theme's render hook, so Hugo can publish %s as they are, and a photo can have the place it was taken in it. Hugo's own hook is in use: take useEmbedded = \"always\" out of markup.goldmark.renderHooks.%s in your settings, %s" $things $photos $hook $then -}}
+      {{- else -}}
+        {{- errorf "Blueplate: %s don't go through the theme's render hook, so Hugo can publish %s as they are, and a photo can have the place it was taken in it. A hook from another theme or module takes its place. Take it out, %s" $things $photos $then -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $why := "has draft set to true, or a date that's still to come, take that line out." -}}
+{{- if not site.Home.Permalink -}}
+  {{- warnf "Blueplate: there's no home page. If content/_index.md %s" $why -}}
+{{- end -}}
+{{- $menu := "" }}{{ with site.GetPage "/menu" }}{{ $menu = .RelPermalink }}{{ end -}}
+{{- if not $menu -}}
+  {{- warnf "Blueplate: there's no page at /menu/, where the menu links go. If content/menu.md %s" $why -}}
+{{- end -}}

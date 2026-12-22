@@ -1,0 +1,13 @@
+{{- /* What the marks on these menus mean, and the note that follows.
+
+  partial "key.html" (dict "menus" $menus "settings" $settings) */ -}}
+{{- $used := slice -}}
+{{- range .menus }}{{ range .sections }}{{ range .items }}{{ range .marks }}{{ $used = $used | append . }}{{ end }}{{ end }}{{ end }}{{ end -}}
+{{- $marks := where .settings.marks "code" "in" $used -}}
+{{- if or $marks .settings.menuNote }}
+<p class="menu__key">
+  {{- $last := sub (len $marks) 1 }}
+  {{ range $i, $mark := $marks }}<b>{{ .code }}</b> {{ .label }}{{ cond (lt $i $last) ", " ". " }}{{ end }}{{ .settings.menuNote }}
+</p>
+{{- end }}
+{{- /**/ -}}

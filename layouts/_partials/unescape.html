@@ -1,0 +1,6 @@
+{{- /* "caf%C3%A9.jpg" as "café.jpg". Anything that isn't written that way stays as it is. */ -}}
+{{- $out := . -}}
+{{- if in . "%" -}}
+  {{- with try (urls.Parse .) }}{{ with .Value }}{{ $out = .Path }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

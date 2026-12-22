@@ -1,0 +1,41 @@
+{{- /* llms.txt: the facts and a map of the site for language models
+(https://llmstxt.org). Pages marked noindex are left out. */ -}}
+{{- partial "checks-once.html" (dict "page" . "for" "llms") -}}
+{{- /* The pages the theme's baseof.html didn't make, read here: Hugo makes llms.txt once
+every page's HTML is made, so their text is ready. */ -}}
+{{- range site.Pages }}{{ if not (hugo.Store.Get (printf "blueplate-rendered %s html %s" site.Language.Lang .Path)) }}{{ partial "printed-photos.html" . }}{{ end }}{{ end -}}
+{{- $s := partialCached "settings.html" . -}}
+{{- $names := slice "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday" -}}
+{{- $menuUrl := partial "absolute.html" (partial "menu-url.html" .) -}}
+{{- $lines := slice (printf "# %s" $s.title) "" -}}
+{{- with $s.description }}{{ $lines = $lines | append (printf "> %s" .) "" }}{{ end -}}
+{{- $region := trim (printf "%s %s" $s.address.region $s.address.postalCode) " " -}}
+{{- $address := slice -}}
+{{- range slice $s.address.street $s.address.locality $region $s.address.country }}{{ with . }}{{ $address = $address | append . }}{{ end }}{{ end -}}
+{{- $facts := slice -}}
+{{- with $address }}{{ $facts = $facts | append (printf "- Address: %s" (delimit . ", ")) }}{{ end -}}
+{{- with $s.phone }}{{ $facts = $facts | append (printf "- Phone: %s" .) }}{{ end -}}
+{{- if $s.hoursGiven -}}
+  {{- $days := slice -}}
+  {{- range $day, $name := $names }}{{ $days = $days | append (printf "%s %s" $name (lower (partial "list.html" (partial "hours-text.html" (dict "ranges" (index $s.week $day) "clock" $s.clock))))) }}{{ end -}}
+  {{- $facts = $facts | append (printf "- Hours%s: %s" (cond (eq $s.timeZone "") "" (printf " (%s)" $s.timeZone)) (delimit $days "; ")) -}}
+{{- end -}}
+{{- range $s.closures }}{{ $facts = $facts | append (printf "- %s" (partial "closure-text.html" .)) }}{{ end -}}
+{{- with $facts }}{{ $lines = $lines | append . | append "" }}{{ end -}}
+{{- $lines = $lines | append "## Menus" "" -}}
+{{- range partialCached "menus.html" . -}}
+  {{- $sections := slice }}{{ range .sections }}{{ $sections = $sections | append .name }}{{ end -}}
+  {{- $lines = $lines | append (printf "- [%s](%s#%s): %s%s" .name $menuUrl .id (cond (eq .note "") "" (printf "%s. " .note)) (delimit $sections ", ")) -}}
+{{- else -}}
+  {{- $lines = $lines | append (printf "- [Menu](%s)" $menuUrl) -}}
+{{- end -}}
+{{- $lines = $lines | append "" -}}
+{{- $pages := slice -}}
+{{- range sort (partialCached "pages.html" .) "Title" -}}
+  {{- if and (not .IsHome) (ne .Path "/menu") -}}
+    {{- $about := partial "page-description.html" . -}}
+    {{- $pages = $pages | append (printf "- [%s](%s)%s" (partial "page-title.html" .) .Permalink (cond (eq $about "") "" (printf ": %s" $about))) -}}
+  {{- end -}}
+{{- end -}}
+{{- with $pages }}{{ $lines = $lines | append "## Pages" "" | append . | append "" }}{{ end -}}
+{{- delimit $lines "\n" -}}

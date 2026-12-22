@@ -1,0 +1,95 @@
+{{- /* The folders of themes and modules that Hugo publishes as they are, this theme's
+own included. hugo.Deps lists every theme and module: from `theme` in the settings,
+HUGO_THEME, `hugo --theme a,b`, [[module.imports]], and the themes and imports of each of
+them, with the one that imports it as its Owner. Hugo takes a module from _vendor/ when
+it's there, or from the folder module.replacements gives it, or from the themes folder.
+It publishes the folders that the import mounts into static/; without those, the ones
+the module's own settings mount there; without those, its static/ folder. noMounts on
+the import gives it none, and ignoreConfig leaves the module's own settings out.
+Checked on Hugo 0.147.6 and 0.152.2.
+
+Templates can read only the site's folder. A module Hugo downloads is kept outside it,
+and so is one in a themes folder outside it: those are in `far`, and aren't checked. A
+themes folder named with --themesDir can't be seen, so the folder this theme is in counts
+as one.
+
+Returns `static`, each with `folder`, `at`, where its files go on the site, and `module`,
+the module's folder; and `far`, the paths of the modules the theme can't read.
+
+  partialCached "modules.html" "site" */ -}}
+{{- $site := (partialCached "site-cascade.html" "site").all -}}
+{{- /* The themes folders: from the settings, the environment, Hugo's own, and the one this theme is in. */ -}}
+{{- $themes := slice -}}
+{{- range partial "pick.html" (dict "map" $site "key" "themesdir") }}{{ if eq (printf "%T" .) "string" }}{{ $themes = $themes | append . }}{{ end }}{{ end -}}
+{{- with os.Getenv "HUGO_THEMESDIR" }}{{ $themes = $themes | append . }}{{ end -}}
+{{- $themes = $themes | append "themes" -}}
+{{- with templates.Current }}{{ with .Filename }}{{ $themes = $themes | append (path.Dir (path.Dir (path.Dir (path.Dir (replace . "\\" "/"))))) }}{{ end }}{{ end -}}
+{{- $roots := slice }}{{ range $themes }}{{ with partial "in-site.html" . }}{{ $roots = $roots | append . }}{{ end }}{{ end -}}
+{{- $roots = uniq $roots -}}
+{{- /* module.replacements: hugo.Deps gives a replaced module the path of its new folder. */ -}}
+{{- $replaced := dict -}}
+{{- $lines := slice -}}
+{{- range partial "pick.html" (dict "map" $site "key" "module") }}{{ range partial "pick.html" (dict "map" . "key" "replacements") }}{{ range (cond (reflect.IsSlice .) . (split (printf "%v" .) ",")) }}{{ $lines = $lines | append (printf "%v" .) }}{{ end }}{{ end }}{{ end -}}
+{{- with os.Getenv "HUGO_MODULE_REPLACEMENTS" }}{{ range split . "," }}{{ $lines = $lines | append . }}{{ end }}{{ end -}}
+{{- range $lines -}}
+  {{- $parts := split . "->" -}}
+  {{- if eq (len $parts) 2 }}{{ $replaced = merge $replaced (dict (strings.TrimSpace (index $parts 1)) (strings.TrimSpace (index $parts 0))) }}{{ end -}}
+{{- end -}}
+{{- /* Each module's folder in the site's folder, or "" when it's outside. */ -}}
+{{- $folders := dict }}{{ $far := slice -}}
+{{- range hugo.Deps -}}
+  {{- if ne .Path "project" -}}
+    {{- $folder := "" -}}
+    {{- if .Vendor -}}
+      {{- $folder = partial "in-site.html" (path.Join "_vendor" .Path) -}}
+    {{- else if not .Version -}}
+      {{- if hasPrefix (replace .Path "\\" "/") "/" -}}
+        {{- $folder = partial "in-site.html" .Path -}}
+      {{- else -}}
+        {{- $path := .Path -}}
+        {{- range $roots }}{{ if not $folder }}{{ with partial "in-site.html" (path.Join . $path) }}{{ if not (try (os.ReadDir .)).Err }}{{ $folder = . }}{{ end }}{{ end }}{{ end }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $folder }}{{ $folders = merge $folders (dict .Path $folder) }}{{ else }}{{ $far = $far | append .Path }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $static := slice -}}
+{{- range $dep := hugo.Deps -}}
+  {{- $path := .Path -}}
+  {{- with index $folders $path -}}
+    {{- $folder := . -}}
+    {{- /* The import, in the settings of the site or of the module that imports it. */ -}}
+    {{- $owner := "" }}{{ with $dep.Owner }}{{ $owner = .Path }}{{ end -}}
+    {{- $settings := dict -}}
+    {{- if eq $owner "project" }}{{ $settings = $site }}{{ else }}{{ with index $folders $owner }}{{ $settings = partialCached "module-settings.html" . . }}{{ end }}{{ end -}}
+    {{- $entry := dict -}}
+    {{- range partial "pick.html" (dict "map" $settings "key" "module") -}}
+      {{- range partial "pick.html" (dict "map" . "key" "imports") -}}
+        {{- range (cond (reflect.IsSlice .) . slice) -}}
+          {{- $named := "" }}{{ range partial "pick.html" (dict "map" . "key" "path") }}{{ $named = printf "%v" . }}{{ end -}}
+          {{- if and (not $entry) $named (or (eq $named $path) (eq $named (index $replaced $path | default ""))) }}{{ $entry = . }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $yes := dict }}{{ range slice "nomounts" "ignoreconfig" }}{{ $key := . }}{{ range partial "pick.html" (dict "map" $entry "key" .) }}{{ $yes = merge $yes (dict $key (eq (printf "%v" .) "true")) }}{{ end }}{{ end -}}
+    {{- $mounts := slice -}}
+    {{- range partial "pick.html" (dict "map" $entry "key" "mounts") }}{{ if reflect.IsSlice . }}{{ $mounts = . }}{{ end }}{{ end -}}
+    {{- if and (not $mounts) (not $yes.ignoreconfig) -}}
+      {{- range partial "pick.html" (dict "map" (partialCached "module-settings.html" $folder $folder) "key" "module") }}{{ range partial "pick.html" (dict "map" . "key" "mounts") }}{{ if reflect.IsSlice . }}{{ $mounts = . }}{{ end }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- if $yes.nomounts -}}
+    {{- else if $mounts -}}
+      {{- range $mounts -}}
+        {{- $source := "" }}{{ range partial "pick.html" (dict "map" . "key" "source") }}{{ $source = printf "%v" . }}{{ end -}}
+        {{- $target := "" }}{{ range partial "pick.html" (dict "map" . "key" "target") }}{{ $target = path.Clean (replace (printf "%v" .) "\\" "/") }}{{ end -}}
+        {{- /* Hugo 0.147.6 leaves out a source given by its full address, and 0.152.2 stops for it. */ -}}
+        {{- if and $source (not (hasPrefix (replace $source "\\" "/") "/")) (not (findRE `^[A-Za-z]:` $source 1)) (or (eq $target "static") (hasPrefix $target "static/")) -}}
+          {{- $static = $static | append (dict "folder" (path.Join $folder (replace $source "\\" "/")) "at" (strings.TrimPrefix "/" (strings.TrimPrefix "static" $target)) "module" $folder) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $static = $static | append (dict "folder" (path.Join $folder "static") "at" "" "module" $folder) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict "static" $static "far" $far -}}

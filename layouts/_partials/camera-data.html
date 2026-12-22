@@ -1,0 +1,58 @@
+{{- /* What a picture's file says about where it was taken and with what. Returns
+"camera" for the camera's make, model or serial number, or the place, "packed" for
+metadata packed or compressed in a way this can't read, and "" for neither. A
+copyright, the creator's or the camera owner's name, or the software may stay. This
+reads the file's own bytes, since Hugo's .Exif reads no XMP, no IPTC and nothing in a
+WebP: in a JPEG or PNG, only the parts that can hold metadata.
+
+  partial "camera-data.html" (os.ReadFile "static/me.jpg") */ -}}
+{{- $whole := . -}}
+{{- $part := partial "metadata-part.html" $whole -}}
+{{- $bytes := $part.bytes -}}
+{{- $found := "" -}}
+
+{{- /* EXIF is a small TIFF: II or MM for the byte order, and where its first list of
+fields is. It comes after "Exif\0\0" in a JPEG, HEIC or AVIF, in the eXIf part of a
+PNG and the EXIF part of a WebP, and is the whole of a TIFF. Each field starts with
+its number and kind: Make, Model, BodySerialNumber and LensSerialNumber as text,
+and where the GPS part is. These are looked for in the first 64 KB after each EXIF
+mark, and read where each TIFF start says they are, from there to the end. */ -}}
+{{- $fields := slice "\x0f\x01\x02\x00" "\x01\x0f\x00\x02" "\x10\x01\x02\x00" "\x01\x10\x00\x02" "\x31\xa4\x02\x00" "\xa4\x31\x00\x02" "\x35\xa4\x02\x00" "\xa4\x35\x00\x02" "\x25\x88\x04\x00\x01\x00\x00\x00" "\x88\x25\x00\x04\x00\x00\x00\x01" "\x25\x88\x0d\x00\x01\x00\x00\x00" "\x88\x25\x00\x0d\x00\x00\x00\x01" -}}
+{{- range slice "Exif\x00\x00" "eXIf" "EXIF" -}}
+  {{- range first 4 (after 1 (split $bytes .)) -}}
+    {{- $window := printf "%.65536s" . -}}
+    {{- range $fields }}{{ if strings.Contains $window . }}{{ $found = "camera" }}{{ end }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $found -}}
+  {{- range $start := slice "II*\x00" "MM\x00*" -}}
+    {{- $pieces := split $bytes $start }}{{ $at := 0 -}}
+    {{- range first 8 $pieces -}}
+      {{- $at = add $at (len .) -}}
+      {{- if and (not $found) (le (add $at 4) (len $bytes)) (partial "tiff-fields.html" (dict "bytes" $bytes "start" $at "little" (eq $start "II*\x00"))) }}{{ $found = "camera" }}{{ end -}}
+      {{- $at = add $at 4 -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* XMP is text. Place names in any other text say the same. */ -}}
+{{- range first 4 (after 1 (split $bytes "<x:xmpmeta")) -}}
+  {{- if partial "xmp-camera.html" (index (split . "</x:xmpmeta>") 0) }}{{ $found = "camera" }}{{ end -}}
+{{- end -}}
+{{- if or (strings.Contains $bytes "GPSLatitude") (strings.Contains $bytes "GPSLongitude") }}{{ $found = "camera" }}{{ end -}}
+
+{{- /* IPTC is in the part of a JPEG that Photoshop names 8BIM 0404: a name, its length
+in 4 bytes, then the fields. */ -}}
+{{- range first 4 (after 1 (split $bytes "8BIM\x04\x04")) -}}
+  {{- $part := . }}{{ $size := len . -}}
+  {{- $at := add (int (index $part 0)) 1 }}{{ if not (modBool $at 2) }}{{ $at = add $at 1 }}{{ end -}}
+  {{- if lt (add $at 4) $size -}}
+    {{- $length := partial "bytes-number.html" (dict "bytes" $part "at" $at "size" 4) -}}
+    {{- if partial "iptc-place.html" (dict "bytes" $part "at" (add $at 4) "end" (int (math.Min $size (add $at 4 $length)))) }}{{ $found = "camera" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Packed or compressed: PNG text that's compressed or holds a "raw profile", and
+JPEG XL's compressed parts. */ -}}
+{{- if and (not $found) (or $part.packed (strings.Contains $bytes "brobExif") (strings.Contains $bytes "brobxml ")) }}{{ $found = "packed" }}{{ end -}}
+{{- return $found -}}

@@ -1,0 +1,3 @@
+{{- /* A name on the plate, with a word joiner after each hyphen so a word such as
+"Hand-cut" stays on one line. */ -}}
+{{- return replace . "-" "-\u2060" -}}

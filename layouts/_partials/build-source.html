@@ -1,0 +1,31 @@
+{{- /* A page's build settings, and where they come from, read from the page's own file
+when the theme can: .Params can't tell them from a setting called "build" under
+"params". Returns `builds`, `kept` (publishResources is off in all of them), `advice`
+(where to turn it off) and `unsure` (a "build" under params hides them).
+
+  partial "build-source.html" . */ -}}
+{{- $page := . -}}
+{{- $front := false }}{{ with .File }}{{ $front = partial "front-matter.html" .Filename }}{{ end -}}
+{{- $own := slice }}{{ if reflect.IsMap $front }}{{ $own = partial "builds-in.html" $front }}{{ end -}}
+{{- $params := dict }}{{ if reflect.IsMap $front }}{{ range partial "pick.html" (dict "map" $front "key" "params") }}{{ $params = . }}{{ end }}{{ end -}}
+{{- $builds := slice }}{{ $advice := "" }}{{ $unsure := false -}}
+{{- if $own -}}
+  {{- range $own }}{{ $builds = $builds | append .value }}{{ end -}}
+  {{- $advice = printf "Add \"publishResources: false\" under %q in this page's front matter." (index $own 0).key -}}
+{{- else if partial "builds-in.html" $params -}}
+  {{- $unsure = true -}}
+{{- else -}}
+  {{- range slice .Params.build .Params._build }}{{ with . }}{{ $builds = $builds | append . }}{{ end }}{{ end -}}
+  {{- if $builds -}}
+    {{- /* The nearest folder above with a cascade that has build settings, or the site's. */ -}}
+    {{- $from := "" -}}
+    {{- range $up := $page.Ancestors -}}
+      {{- if not $from }}{{ with $up.File }}{{ if partial "cascade-builds.html" (partial "front-matter.html" .Filename) }}{{ $from = partial "file-name.html" $up }}{{ end }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- $advice = printf "Its build settings come from the cascade in %s. Add \"publishResources: false\" there." ($from | default (partialCached "site-cascade.html" "site").file) -}}
+  {{- else -}}
+    {{- $advice = "Copy the [[cascade]] block from the theme's exampleSite/hugo.toml into yours." -}}
+  {{- end -}}
+{{- end -}}
+{{- $kept := gt (len $builds) 0 }}{{ range $builds }}{{ if not (partial "kept-back.html" .) }}{{ $kept = false }}{{ end }}{{ end -}}
+{{- return dict "builds" $builds "kept" $kept "advice" $advice "unsure" $unsure -}}

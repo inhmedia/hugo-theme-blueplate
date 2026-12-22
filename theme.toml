@@ -1,0 +1,12 @@
+# Theme metadata for themes.gohugo.io.
+name = "Blueplate"
+license = "MIT"
+description = "A theme for restaurants, cafés and diners: whether it's open now, the day's special on a blue divided plate, menus with dietary marks, the hours and the address."
+homepage = "https://pixelraider.com/themes/blueplate/"
+tags = ["restaurant", "cafe", "diner", "menu", "small business", "responsive", "accessible", "seo"]
+features = ["menus from YAML files", "daily specials", "opening hours", "holiday closures", "dietary marks", "printable menu", "standalone pages", "sitemap", "llms.txt", "JSON-LD", "Open Graph"]
+min_version = "0.147.6"
+
+[author]
+  name = "PixelRaider"
+  homepage = "https://pixelraider.com/"

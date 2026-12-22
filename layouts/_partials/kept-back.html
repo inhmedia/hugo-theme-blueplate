@@ -1,0 +1,5 @@
+{{- /* Whether build settings have publishResources set to false, so Hugo publishes a
+page's files only when a template asks for them. */ -}}
+{{- $out := false -}}
+{{- range partial "pick.html" (dict "map" . "key" "publishresources") }}{{ $out = eq (lower (string .)) "false" }}{{ end -}}
+{{- return $out -}}

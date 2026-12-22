@@ -1,0 +1,12 @@
+{{- /* The file a page comes from, for messages: from the site's folder, from the
+content folder for a page the theme brings, or the whole path for a content folder
+somewhere else. */ -}}
+{{- $out := .Path -}}
+{{- with .File -}}
+  {{- $name := replace .Filename "\\" "/" -}}
+  {{- $site := printf "%s/" (strings.TrimSuffix "/" (replace hugo.WorkingDir "\\" "/")) -}}
+  {{- $theme := printf "%s/" (path.Dir (path.Dir (path.Dir (replace templates.Current.Filename "\\" "/")))) -}}
+  {{- $out = $name -}}
+  {{- if hasPrefix $name $site }}{{ $out = strings.TrimPrefix $site $name }}{{ else if hasPrefix $name $theme }}{{ $out = printf "content/%s" (strings.TrimPrefix "/" (replace .Path "\\" "/")) }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,25 @@
+{{- /* Settings or front matter in TOML, YAML or JSON, read from their text. Returns
+`value`, a map, or false when the text can't be read, with `why`. The text is read as a
+file of its kind: transform.Unmarshal guesses the kind of plain text from its first
+colon, equals sign or brace, so Hugo 0.147.6 takes a TOML file whose first comment has a
+colon in it for YAML. Hugo keeps the first resource made under a name, so the name has
+the text's hash in it. Nothing is published. A file with nothing but comments in it has
+no settings.
+
+  partial "read-settings.html" (dict "text" $text "format" ".toml") */ -}}
+{{- $format := replace (lower (strings.TrimPrefix "." .format)) "yml" "yaml" -}}
+{{- $out := dict "value" false "why" "" -}}
+{{- with try (resources.FromString (printf "_blueplate/settings/%s.%s" (md5 .text) $format) .text | transform.Unmarshal) -}}
+  {{- if .Err -}}
+    {{- $why := replaceRE `(?s)^.*unmarshal failed: ` "" (printf "%v" .Err) -}}
+    {{- with findRESubmatch `:(\d+):\d+"?: unmarshal failed` (printf "%v" .Err) 1 }}{{ $why = printf "line %s: %s" (index . 0 1) $why }}{{ end -}}
+    {{- $out = dict "value" false "why" $why -}}
+  {{- else if reflect.IsMap .Value -}}
+    {{- $out = dict "value" .Value "why" "" -}}
+  {{- else if not .Value -}}
+    {{- $out = dict "value" (dict) "why" "" -}}
+  {{- else -}}
+    {{- $out = dict "value" false "why" "it isn't a list of settings" -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}
